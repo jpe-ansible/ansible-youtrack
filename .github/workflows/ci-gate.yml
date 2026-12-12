@@ -20,9 +20,25 @@ jobs:
       pull-requests: read
     uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
     with:
-      emit_gate: true
       molecule_scenarios: '["argument_specs", "behavior"]'
       molecule_scenario_filters: |
         argument_specs:
           - 'molecule/argument_specs/**'
           - '.github/workflows/ci-gate.yml'
+
+  gate:
+    needs: [ci]
+    # Always runs, even on cancellation, so a failed or cancelled job fails `gate / Merge Gate`.
+    if: ${{ github.event_name == 'pull_request' && always() }}
+    permissions:
+      contents: read
+      pull-requests: read
+      # Required for every profile: the `watchdog` job of the shared
+      # _ci-gate.yml requests actions: write to cancel this run on a queue
+      # timeout. A called workflow cannot exceed the caller's grant, so the run
+      # fails at startup without it.
+      actions: write
+    uses: JacobPEvans/.github/.github/workflows/_ci-gate.yml@v1
+    with:
+      profile: docs
+      caller_jobs: ${{ toJSON(needs) }}

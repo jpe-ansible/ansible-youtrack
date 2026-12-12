@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.7.1...v0.7.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **ci:** run the merge gate on every result ([#34](https://github.com/jpe-ansible/ansible-youtrack/issues/34)) ([9268ad3](https://github.com/jpe-ansible/ansible-youtrack/commit/9268ad3845c03889f0ec7da2e724983789c38431))
+
 ## [0.7.1](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.7.0...v0.7.1) (2026-11-28)
 
 
