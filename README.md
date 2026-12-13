@@ -1,15 +1,18 @@
 # ansible-youtrack
 
+[![CI][ci-badge]][ci-runs] [![Release][release-badge]][releases] [![License][license-badge]][license]
+
+[ci-badge]: https://github.com/jpe-ansible/ansible-youtrack/actions/workflows/ci-gate.yml/badge.svg?branch=main
+[ci-runs]: https://github.com/jpe-ansible/ansible-youtrack/actions/workflows/ci-gate.yml?query=branch%3Amain
+[release-badge]: https://img.shields.io/github/v/release/jpe-ansible/ansible-youtrack?sort=semver
+[releases]: https://github.com/jpe-ansible/ansible-youtrack/releases
+[license-badge]: https://img.shields.io/github/license/jpe-ansible/ansible-youtrack
+[license]: LICENSE
+
 Ansible collection `jpe_ansible.youtrack`. Its roles make a JetBrains YouTrack configuration match a declared
 configuration. They manage enum, state, version, build, owned and user bundles, global custom fields, issue link types,
 and named Hub permanent tokens for service users. One role, `export`, reads a server's configuration into a local JSON
 file and changes nothing on the server.
-
-[![CI Gate][ci-badge]][ci-runs] [![License][license-badge]](LICENSE)
-
-[ci-badge]: https://github.com/jpe-ansible/ansible-youtrack/actions/workflows/ci-gate.yml/badge.svg?branch=develop
-[ci-runs]: https://github.com/jpe-ansible/ansible-youtrack/actions/workflows/ci-gate.yml
-[license-badge]: https://img.shields.io/badge/license-Apache--2.0-blue.svg
 
 ## Installation
 
