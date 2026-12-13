@@ -1,0 +1,57 @@
+---
+# Reads one page of projects, then the next page, until a page comes back empty.
+# Inputs: projects_paged_url, projects_paged_size, projects_paged_max, projects_paged_skip,
+# projects_paged_rows and projects_paged_validate_certs.
+- name: Stop when there are more projects than the read limit
+  ansible.builtin.fail:
+    msg: >-
+      The list of projects has more than {{ projects_paged_max }} entries.
+      The run stopped rather than act on a partial list.
+  when: projects_paged_skip | int > projects_paged_max | int
+
+- name: Read one page of projects
+  block:
+    - name: Request the project page
+      ansible.builtin.uri:
+        url: "{{ projects_paged_url }}&$skip={{ projects_paged_skip }}&$top={{ projects_paged_size }}"
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ projects_paged_validate_certs }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: projects_paged_response
+  rescue:
+    - name: Stop when the project page cannot be read
+      ansible.builtin.fail:
+        msg: >-
+          Reading projects failed with HTTP status {{ ansible_failed_result.status | default('unknown') }}.
+          Server response: {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+- name: Stop when the server does not return a project list
+  ansible.builtin.assert:
+    that:
+      - projects_paged_response.json is sequence
+      - projects_paged_response.json is not mapping
+    fail_msg: "Reading projects returned a response that is not a list."
+
+- name: Keep the complete project list when the page is empty
+  ansible.builtin.set_fact:
+    projects_paged_result: "{{ projects_paged_rows }}"
+  when: projects_paged_response.json | length == 0
+
+# The next page gets its own names. Passing projects_paged_rows to itself would make the template refer to itself.
+- name: Keep the rows and offset for the next project page
+  ansible.builtin.set_fact:
+    projects_paged_next_rows: "{{ projects_paged_rows + projects_paged_response.json }}"
+    projects_paged_next_skip: "{{ projects_paged_skip | int + projects_paged_response.json | length }}"
+  when: projects_paged_response.json | length > 0
+
+- name: Read the next project page
+  ansible.builtin.include_tasks: read_page.yml
+  when: projects_paged_response.json | length > 0
+  vars:
+    projects_paged_rows: "{{ projects_paged_next_rows }}"
+    projects_paged_skip: "{{ projects_paged_next_skip }}"

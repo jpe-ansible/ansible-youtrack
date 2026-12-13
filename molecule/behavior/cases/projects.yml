@@ -1,0 +1,324 @@
+---
+- name: Case projects - a missing project is created and archived once
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the mappings for a missing project and exact leader
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters:
+                query: {equalTo: example-leader}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - {id: user-wrong, login: example-leader-extra}
+                - {id: user-1, login: example-leader}
+          - request:
+              method: POST
+              urlPath: /api/admin/projects
+              queryParameters:
+                fields: {equalTo: "id,shortName"}
+            response:
+              status: 201
+              headers: "{{ stub_json }}"
+              jsonBody: {id: DEMO-1, shortName: DEMO}
+          - request:
+              method: POST
+              urlPath: /api/admin/projects/DEMO-1
+              queryParameters:
+                fields: {equalTo: id}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: {id: DEMO-1}}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the projects role
+      ansible.builtin.include_role:
+        name: projects
+      vars:
+        projects_declared:
+          - short_name: DEMO
+            name: Demonstration Project
+            leader: example-leader
+            description: Example project
+            archived: true
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the exact leader id, create body and archive request
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 2
+          - stub_writes[0].request.url.startswith('/api/admin/projects?fields=id,shortName')
+          - >-
+            stub_writes[0].request.body | from_json ==
+            {'name': 'Demonstration Project', 'shortName': 'DEMO', 'leader': {'id': 'user-1'},
+            'description': 'Example project'}
+          - stub_writes[1].request.url == '/api/admin/projects/DEMO-1?fields=id'
+          - stub_writes[1].request.body | from_json == {'archived': true}
+          - stub_reads | length == 2
+          - stub_reads[0].request.url.startswith('/api/admin/projects?fields=')
+          - "'query=example-leader' in stub_reads[1].request.url"
+        fail_msg: "The project create case sent unexpected requests."
+
+- name: Case projects - differing fields are updated and every page is read
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the mappings for an existing project with differing fields
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: DEMO-1
+                  shortName: DEMO
+                  name: Old name
+                  description: Same description
+                  archived: false
+                  leader: {id: user-old, login: old-leader}
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "1"}}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters:
+                query: {equalTo: new-leader}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: user-new, login: new-leader}]
+          - request:
+              method: POST
+              urlPath: /api/admin/projects/DEMO-1
+              queryParameters:
+                fields: {equalTo: id}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: {id: DEMO-1}}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the projects role
+      ansible.builtin.include_role:
+        name: projects
+      vars:
+        projects_declared:
+          - short_name: DEMO
+            name: New name
+            leader: new-leader
+            description: Same description
+            archived: true
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert only the differing project fields were sent
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 1
+          - stub_writes[0].request.url == '/api/admin/projects/DEMO-1?fields=id'
+          - >-
+            stub_writes[0].request.body | from_json ==
+            {'name': 'New name', 'leader': {'id': 'user-new'}, 'archived': true}
+          - stub_reads | length == 3
+          - stub_reads[0].request.url.startswith('/api/admin/projects?fields=')
+          - "'$skip=0' in stub_reads[0].request.url"
+          - "'$skip=1' in stub_reads[1].request.url"
+          - stub_reads[1].request.url.startswith('/api/admin/projects?fields=')
+          - "'query=new-leader' in stub_reads[2].request.url"
+        fail_msg: "The project update case sent unexpected requests."
+
+- name: Case projects - a second run with the declared project sends no writes
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the mappings for the project as declared
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: DEMO-1
+                  shortName: DEMO
+                  name: Demonstration Project
+                  description: Example project
+                  archived: false
+                  leader: {id: user-1, login: example-leader}
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "1"}}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters:
+                query: {equalTo: example-leader}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: user-1, login: example-leader}]
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the projects role
+      ansible.builtin.include_role:
+        name: projects
+      vars:
+        projects_declared:
+          - short_name: DEMO
+            name: Demonstration Project
+            leader: example-leader
+            description: Example project
+            archived: false
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert no writes were sent
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+          - stub_reads | length == 3
+        fail_msg: "A second run with the same project declaration sent writes."
+
+- name: Case projects - check mode reports the planned update and sends no writes
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the mappings for a project with an outdated name
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: DEMO-1
+                  shortName: DEMO
+                  name: Old name
+                  description: Same description
+                  archived: false
+                  leader: {id: user-1, login: check-leader}
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "1"}}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters:
+                query: {equalTo: check-leader}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: user-1, login: check-leader}]
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the projects role with the run-level check flag
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --check
+          - "{{ playbook_dir }}/check_projects.yml"
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      register: check_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the project check run sent no writes and reported the change
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+          - "'Would update project DEMO: name.' in check_run.stdout"
+          - "'changed=1' in check_run.stdout"
+        fail_msg: "Check mode sent project writes or did not report the planned change."
+
+- name: Case projects - a missing leader fails before any write
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the mappings for an unknown leader
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters:
+                query: {equalTo: missing-leader}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Capture the missing leader error
+      block:
+        - name: Run the projects role
+          ansible.builtin.include_role:
+            name: projects
+          vars:
+            projects_declared:
+              - short_name: DEMO
+                name: Demonstration Project
+                leader: missing-leader
+      rescue:
+        - name: Keep the validation error
+          ansible.builtin.set_fact:
+            projects_missing_leader_error: "{{ ansible_failed_result.msg | default('') }}"
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the missing leader fails clearly without writes
+      ansible.builtin.assert:
+        that:
+          - "'No YouTrack user exactly matches project leader login missing-leader.' in projects_missing_leader_error"
+          - stub_writes | length == 0
+        fail_msg: "A missing project leader was not refused before a write."
+
+- name: Case projects - duplicate short names fail before any API request
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Capture the duplicate short name error
+      block:
+        - name: Run the projects role with duplicate declarations
+          ansible.builtin.include_role:
+            name: projects
+          vars:
+            projects_declared:
+              - {short_name: DEMO, name: Project one, leader: first-leader}
+              - {short_name: DEMO, name: Project two, leader: second-leader}
+      rescue:
+        - name: Keep the duplicate declaration error
+          ansible.builtin.set_fact:
+            projects_duplicate_error: "{{ ansible_failed_result.msg | default('') }}"
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert duplicate short names fail before any API request
+      ansible.builtin.assert:
+        that:
+          - "'Two declared projects have the same short_name.' in projects_duplicate_error"
+          - stub_journal_response.json.requests | length == 0
+        fail_msg: "Duplicate project short names were not rejected before an API request."

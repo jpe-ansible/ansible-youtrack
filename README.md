@@ -10,9 +10,9 @@
 [license]: LICENSE
 
 Ansible collection `jpe_ansible.youtrack`. Its roles make a JetBrains YouTrack configuration match a declared
-configuration. They manage enum, state, version, build, owned and user bundles, global custom fields, issue link types,
-and named Hub permanent tokens for service users. One role, `export`, reads a server's configuration into a local JSON
-file and changes nothing on the server.
+configuration. They manage projects, enum, state, version, build, owned and user bundles, global custom fields, issue
+link types, and named Hub permanent tokens for service users. One role, `export`, reads a server's configuration into a
+local JSON file and changes nothing on the server.
 
 ## Installation
 
@@ -27,7 +27,7 @@ The collection requires Ansible 2.17 or later. It has no collection dependencies
 
 ## Usage
 
-1. Create a permanent token for a YouTrack user who can administer bundles, custom fields and link types.
+1. Create a permanent token for a YouTrack user who can administer projects, bundles, custom fields and link types.
 2. Export the token. Do not write it into a file.
 
    ```sh
@@ -67,6 +67,7 @@ user) uses a bundle, so the bundle must exist.
 
 | Role | Manages | Reference |
 | --- | --- | --- |
+| `jpe_ansible.youtrack.projects` | Projects and their names, leaders, descriptions and archived state. | [README](roles/projects/README.md) |
 | `jpe_ansible.youtrack.bundles` | Enum, state, version, build, owned and user bundles and their values. | [README](roles/bundles/README.md) |
 | `jpe_ansible.youtrack.custom_fields` | Global custom fields and their project attachments. | [README](roles/custom_fields/README.md) |
 | `jpe_ansible.youtrack.link_types` | Issue link types and their labels and flags. | [README](roles/link_types/README.md) |
@@ -97,6 +98,7 @@ Each role takes the lists shown below. An empty list, the default, changes nothi
 | `bundles_build` | `bundles` | `[]` | `name`, `values` (each value: `name`, `description`, `color_id`, `assemble_date`) |
 | `bundles_owned` | `bundles` | `[]` | `name`, `values` (each value: `name`, `owner`, `description`, `color_id`) |
 | `bundles_user` | `bundles` | `[]` | `name`, `users`, `groups` |
+| `projects_declared` | `projects` | `[]` | `short_name`, `name`, `leader`, `description`, `archived` |
 | `custom_fields_declared` | `custom_fields` | `[]` | `name`, `field_type`, `bundle`, `projects`, `can_be_empty`, `project_overrides` |
 | `link_types_declared` | `link_types` | `[]` | `name`, `source_to_target`, `target_to_source`, `directed`, `aggregation` |
 | `service_tokens_declared` | `service_tokens` | `[]` | `login`, `name` |
@@ -110,6 +112,8 @@ The entry fields, their types and their defaults are in each role's README. The 
 
 Each role reads the current state of its items first, reading every page of each list. It writes only what differs
 from the declaration. A run with the same declaration as the last run changes nothing.
+
+The `projects` role resolves each leader login to exactly one YouTrack user before it creates or updates that project.
 
 ### Check mode
 
@@ -125,8 +129,8 @@ instead of guessing.
 
 ### Additive only
 
-The configuration roles create and update. They never delete a bundle, a bundle value, a custom field, a project
-attachment or a link type. They never rename one either. The service tokens role deletes a permanent token only when
+The configuration roles create and update. They never delete a project, bundle, bundle value, custom field, project
+attachment or link type. They never rename one either. The service tokens role deletes a permanent token only when
 its name is listed in `service_tokens_remint`. An item that the declaration does not name stays as it is.
 
 The service tokens role returns only newly created values in the `service_tokens_minted` fact, and hides that fact
@@ -142,7 +146,8 @@ cases:
 - A custom field that is not a bundle-backed field declares `can_be_empty: false`. Only bundle-backed fields (enum,
   state, version, build, ownedField and user) have this setting.
 - An attachment uses another bundle than the declaration. The role never changes the bundle of an attachment.
-- A named bundle or project does not exist.
+- A custom field names a bundle or project that does not exist.
+- Two project declarations use the same short name, or a declared project leader login does not match exactly one user.
 - A bundle declares the same value name twice.
 - A list has more entries than the read limit of 10000. The run stops rather than act on a partial list.
 - A service user login does not match exactly one Hub user, or more than one token for that user has the declared name.

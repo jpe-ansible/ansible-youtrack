@@ -1,0 +1,50 @@
+---
+argument_specs:
+  main:
+    short_description: Ensure YouTrack projects match the declared names, leaders and state.
+    options:
+      youtrack_url:
+        type: str
+        required: true
+        description: Base URL of the YouTrack server, for example https://youtrack.example.com. No trailing slash.
+      youtrack_api_key:
+        type: str
+        required: true
+        no_log: true
+        description: >-
+          Permanent token of a user with project administration access. Sent as a bearer token and never logged.
+      youtrack_validate_certs:
+        type: bool
+        required: false
+        default: true
+        description: Verify the server certificate. Set to false only for a test server with a self-signed certificate.
+      projects_declared:
+        type: list
+        elements: dict
+        required: false
+        default: []
+        description: >-
+          Projects to ensure. Missing projects are created and differing attributes are updated. Nothing is removed.
+        options:
+          short_name:
+            type: str
+            required: true
+            description: Project short name used to find the project. An existing short name is never changed.
+          name:
+            type: str
+            required: true
+            description: Project display name.
+          leader:
+            type: str
+            required: true
+            description: Login of the project leader. It must match a YouTrack user exactly.
+          description:
+            type: str
+            required: false
+            default: ""
+            description: Project description.
+          archived:
+            type: bool
+            required: false
+            default: false
+            description: Whether the project is archived.

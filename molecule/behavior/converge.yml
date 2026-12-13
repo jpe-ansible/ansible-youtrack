@@ -15,6 +15,8 @@
       ansible.builtin.include_tasks: cases/custom_fields.yml
     - name: Run the link_types cases
       ansible.builtin.include_tasks: cases/link_types.yml
+    - name: Run the projects cases
+      ansible.builtin.include_tasks: cases/projects.yml
     - name: Run the export cases
       ansible.builtin.include_tasks: cases/export.yml
     - name: Run the service_tokens cases

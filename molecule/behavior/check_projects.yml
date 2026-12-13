@@ -1,0 +1,19 @@
+---
+# Run with ansible-playbook --check by a test case, so ansible_check_mode is true for the whole run.
+- name: Projects role in check mode
+  hosts: localhost
+  gather_facts: false
+  vars:
+    youtrack_url: "{{ lookup('ansible.builtin.env', 'YTC_TEST_URL') }}"
+    youtrack_api_key: "{{ lookup('ansible.builtin.env', 'YTC_TEST_KEY') }}"
+  tasks:
+    - name: Run the projects role
+      ansible.builtin.include_role:
+        name: projects
+      vars:
+        projects_declared:
+          - short_name: DEMO
+            name: New name
+            leader: check-leader
+            description: Same description
+            archived: false
