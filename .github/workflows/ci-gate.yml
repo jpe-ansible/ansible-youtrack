@@ -22,6 +22,7 @@ jobs:
     uses: jpe-ansible/.github/.github/workflows/_collection-ci.yml@v0
     with:
       molecule_enabled: true
+      molecule_roles_path: roles
       molecule_scenarios: '["argument_specs", "behavior"]'
       molecule_python_install_mode: pip_requirements
       molecule_requirements_files: '["requirements-ci.txt"]'
