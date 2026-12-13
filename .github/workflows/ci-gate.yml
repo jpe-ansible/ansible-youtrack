@@ -3,9 +3,10 @@ name: CI Gate
 
 on:
   pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened]
   push:
-    branches: [develop, main]
+    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -14,20 +15,23 @@ concurrency:
 permissions: {}
 
 jobs:
-  ci:
+  collection-ci:
     permissions:
       contents: read
       pull-requests: read
-    uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
+    uses: jpe-ansible/.github/.github/workflows/_collection-ci.yml@v0
     with:
+      molecule_enabled: true
+      molecule_roles_path: roles
       molecule_scenarios: '["argument_specs", "behavior"]'
-      molecule_scenario_filters: |
-        argument_specs:
-          - 'molecule/argument_specs/**'
-          - '.github/workflows/ci-gate.yml'
+      molecule_python_install_mode: pip_requirements
+      molecule_requirements_files: '["requirements-ci.txt"]'
+      molecule_timeout_minutes: 360
+      molecule_pull_request_timeout_minutes: 25
+      molecule_docker_timeout_seconds: 0
 
   gate:
-    needs: [ci]
+    needs: [collection-ci]
     # Always runs, even on cancellation, so a failed or cancelled job fails `gate / Merge Gate`.
     if: ${{ github.event_name == 'pull_request' && always() }}
     permissions:
