@@ -55,7 +55,7 @@
       ansible.builtin.assert:
         that:
           - stub_writes | length == 2
-          - stub_writes[0].request.url.startswith('/api/admin/projects?fields=id,shortName')
+          - stub_writes[0].request.url is search('^/api/admin/projects\\?fields=id,shortName')
           - >-
             stub_writes[0].request.body | from_json ==
             {'name': 'Demonstration Project', 'shortName': 'DEMO', 'leader': {'id': 'user-1'},
@@ -63,7 +63,7 @@
           - stub_writes[1].request.url == '/api/admin/projects/DEMO-1?fields=id'
           - stub_writes[1].request.body | from_json == {'archived': true}
           - stub_reads | length == 2
-          - stub_reads[0].request.url.startswith('/api/admin/projects?fields=')
+          - stub_reads[0].request.url is search('^/api/admin/projects\\?fields=')
           - "'query=example-leader' in stub_reads[1].request.url"
         fail_msg: "The project create case sent unexpected requests."
 
@@ -131,10 +131,10 @@
             stub_writes[0].request.body | from_json ==
             {'name': 'New name', 'leader': {'id': 'user-new'}, 'archived': true}
           - stub_reads | length == 3
-          - stub_reads[0].request.url.startswith('/api/admin/projects?fields=')
+          - stub_reads[0].request.url is search('^/api/admin/projects\\?fields=')
           - "'$skip=0' in stub_reads[0].request.url"
           - "'$skip=1' in stub_reads[1].request.url"
-          - stub_reads[1].request.url.startswith('/api/admin/projects?fields=')
+          - stub_reads[1].request.url is search('^/api/admin/projects\\?fields=')
           - "'query=new-leader' in stub_reads[2].request.url"
         fail_msg: "The project update case sent unexpected requests."
 
