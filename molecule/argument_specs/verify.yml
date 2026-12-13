@@ -201,6 +201,45 @@
             'custom_fields_declared': [
               {'name': 'Type', 'field_type': 'enum[1]', 'bundle': 'Types', 'projects': ['DEMO'],
                'project_overrides': [{'project': 'SAMPLE', 'bundle': 'Kinds', 'can_be_empty': false}]}]}) }}
+      - name: custom_fields accepts field-level and project-level default value lists
+        role: custom_fields
+        expect: pass
+        provided: >-
+          {{ argspec_connection | combine({
+            'custom_fields_declared': [
+              {'name': 'Type', 'field_type': 'enum[1]', 'bundle': 'Types', 'default_values': ['Bug'],
+               'project_overrides': [{'project': 'SAMPLE', 'default_values': ['Feature']}]}]}) }}
+      - name: custom_fields rejects default_values that is not a list
+        role: custom_fields
+        expect: fail
+        error: "default_values"
+        provided: >-
+          {{ argspec_connection | combine({
+            'custom_fields_declared': [{'name': 'Type', 'field_type': 'enum[1]', 'bundle': 'Types',
+              'default_values': 'Bug'}]}) }}
+      - name: custom_fields accepts detach_from and detach_with_values
+        role: custom_fields
+        expect: pass
+        provided: >-
+          {{ argspec_connection | combine({
+            'custom_fields_declared': [{'name': 'Type', 'field_type': 'enum[1]', 'bundle': 'Types',
+              'detach_from': ['DEMO'], 'detach_with_values': true}]}) }}
+      - name: custom_fields rejects detach_from that is not a list
+        role: custom_fields
+        expect: fail
+        error: "detach_from"
+        provided: >-
+          {{ argspec_connection | combine({
+            'custom_fields_declared': [{'name': 'Type', 'field_type': 'enum[1]', 'bundle': 'Types',
+              'detach_from': 'DEMO'}]}) }}
+      - name: custom_fields rejects a non-boolean detach_with_values
+        role: custom_fields
+        expect: fail
+        error: "detach_with_values"
+        provided: >-
+          {{ argspec_connection | combine({
+            'custom_fields_declared': [{'name': 'Type', 'field_type': 'enum[1]', 'bundle': 'Types',
+              'detach_with_values': 'sometimes'}]}) }}
       - name: custom_fields accepts a project override that names only a project
         role: custom_fields
         expect: pass

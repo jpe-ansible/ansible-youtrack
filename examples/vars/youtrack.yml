@@ -36,9 +36,13 @@ custom_fields_declared:
   - name: Type
     field_type: enum[1]
     bundle: Types
+    default_values: [Bug]
     projects:
       - DEMO
     can_be_empty: false
+    project_overrides:
+      - project: DEMO
+        default_values: [Feature]
   - name: State
     field_type: state[1]
     bundle: States

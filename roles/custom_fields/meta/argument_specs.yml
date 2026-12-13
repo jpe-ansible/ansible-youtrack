@@ -25,7 +25,7 @@ argument_specs:
         default: []
         description: >-
           Global custom fields to ensure. A missing field is created, and it is attached to each declared project that
-          does not have it yet. Nothing is detached or removed.
+          does not have it yet. A project attachment is detached only when named in detach_from.
         options:
           name:
             type: str
@@ -71,6 +71,21 @@ argument_specs:
             description: >-
               Short names of the projects the field is attached to. A project named in project_overrides takes its
               settings from there.
+          detach_from:
+            type: list
+            elements: str
+            required: false
+            default: []
+            description: >-
+              Short names of projects from which to detach the field. A project cannot also appear in projects or
+              project_overrides. Detaching drops the field's stored values in that project.
+          detach_with_values:
+            type: bool
+            required: false
+            default: false
+            description: >-
+              Allow detaching a project attachment when issues in that project have values for the field. The stored
+              values are dropped when the field is detached.
           can_be_empty:
             type: bool
             required: false
@@ -79,15 +94,23 @@ argument_specs:
               Whether an issue in each attached project may leave the field empty. Only a bundle-backed field takes
               false: enum, state, version, build, ownedField or user. The role stops when a field of another type
               declares false. A project_overrides entry can set its own value.
+          default_values:
+            type: list
+            elements: str
+            required: false
+            description: >-
+              Names of the values that are defaults for this field in each project. Only bundle-backed fields take
+              default values. A project_overrides entry can set its own list; a project with neither list keeps its
+              current defaults.
           project_overrides:
             type: list
             elements: dict
             required: false
             default: []
             description: >-
-              Projects whose attachment takes its own bundle, its own empty-value setting, or both. Each project is
-              attached like a project in projects. A key an entry omits falls back to the field-level bundle or
-              can_be_empty.
+              Projects whose attachment takes its own bundle, empty-value setting, default values, or a combination.
+              Each project is attached like a project in projects. A key an entry omits falls back to the corresponding
+              field-level setting.
             options:
               project:
                 type: str
@@ -103,3 +126,10 @@ argument_specs:
                 required: false
                 description: >-
                   Whether an issue in this project may leave the field empty. Only a bundle-backed field takes false.
+              default_values:
+                type: list
+                elements: str
+                required: false
+                description: >-
+                  Names of the values that are defaults for this field in this project. Only bundle-backed fields take
+                  default values. If omitted, this project's default_values list is used when provided.

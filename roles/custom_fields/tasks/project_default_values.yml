@@ -1,0 +1,151 @@
+---
+- name: Choose the default values for this project
+  ansible.builtin.set_fact:
+    custom_fields_project_default_values_defined: >-
+      {{ custom_fields_attach_override.default_values is defined or custom_fields_item.default_values is defined }}
+    custom_fields_project_default_values: >-
+      {{ custom_fields_attach_override.default_values
+         if custom_fields_attach_override.default_values is defined
+         else custom_fields_item.default_values | default([]) }}
+
+- name: Set the project default values when they are declared
+  when: custom_fields_project_default_values_defined | bool
+  block:
+    - name: Read the project field, its bundle values and its default values
+      block:
+        - name: Request the project field
+          ansible.builtin.uri:
+            url: "{{ youtrack_url }}{{ custom_fields_projects_path }}/{{ custom_fields_project_now.id }}\
+              /customFields/{{ custom_fields_attachment_target.id }}\
+              ?fields=id,$type,bundle(values(id,name,$type)),defaultValues(name)"
+            method: GET
+            headers:
+              Accept: application/json
+              Authorization: "Bearer {{ youtrack_api_key }}"
+            validate_certs: "{{ custom_fields_validate_certs }}"
+            return_content: true
+          check_mode: false
+          no_log: true
+          register: custom_fields_project_default_response
+          when: custom_fields_attachment_target.id is defined
+      rescue:
+        - name: Stop when the project field cannot be read
+          ansible.builtin.fail:
+            msg: >-
+              Reading custom field {{ custom_fields_item.name }} in project {{ custom_fields_project }} failed with
+              HTTP status {{ ansible_failed_result.status | default('unknown') }}. Server response:
+              {{ ansible_failed_result.content | default('none') | truncate(300) }}
+          when: custom_fields_attachment_target.id is defined
+
+    - name: Check that each requested default exists in the project's bundle
+      ansible.builtin.assert:
+        that:
+          - >-
+            custom_fields_project_default_values
+            | difference((custom_fields_project_default_response.json.bundle | default({}, true)).values
+                         | default([], true) | map(attribute='name') | list)
+            | length == 0
+        fail_msg: >-
+          Default value {{ custom_fields_project_default_values
+          | difference((custom_fields_project_default_response.json.bundle | default({}, true)).values
+                       | default([], true) | map(attribute='name') | list) | join(', ') }} is not in the bundle of
+          custom field {{ custom_fields_item.name }} in project {{ custom_fields_project }}.
+      when: custom_fields_attachment_target.id is defined
+
+    - name: Keep the selected project bundle values
+      ansible.builtin.set_fact:
+        custom_fields_project_default_selected_values: >-
+          {{ (custom_fields_project_default_response.json.bundle | default({}, true)).values
+             | default([], true) | selectattr('name', 'in', custom_fields_project_default_values) | list }}
+      when: custom_fields_attachment_target.id is defined
+
+    - name: Keep the current project default value names
+      ansible.builtin.set_fact:
+        custom_fields_project_default_current_names: >-
+          {{ custom_fields_project_default_response.json.defaultValues | default([], true)
+             | map(attribute='name') | list }}
+      when: custom_fields_attachment_target.id is defined
+
+    - name: Check whether the project default values differ
+      ansible.builtin.set_fact:
+        custom_fields_project_default_values_differ: >-
+          {{ custom_fields_project_default_values | unique | sort
+             != custom_fields_project_default_current_names | unique | sort }}
+      when: custom_fields_attachment_target.id is defined
+
+    - name: Report the default values that check mode would set when the attachment is not present yet
+      ansible.builtin.debug:
+        msg: >-
+          Would set default values of custom field {{ custom_fields_item.name }} in project {{ custom_fields_project }}
+          to {{ custom_fields_project_default_values }}.
+      changed_when: true
+      when:
+        - ansible_check_mode
+        - custom_fields_attachment_target.id is not defined
+
+    - name: Report the default values that check mode would set
+      ansible.builtin.debug:
+        msg: >-
+          Would set default values of custom field {{ custom_fields_item.name }} in project {{ custom_fields_project }}
+          to {{ custom_fields_project_default_values }}.
+      changed_when: true
+      when:
+        - ansible_check_mode
+        - custom_fields_attachment_target.id is defined
+        - custom_fields_project_default_values_differ | bool
+
+    - name: Prepare the elements of the default-values update
+      ansible.builtin.set_fact:
+        custom_fields_project_default_body_values: []
+      when:
+        - not ansible_check_mode
+        - custom_fields_attachment_target.id is defined
+        - custom_fields_project_default_values_differ | bool
+
+    - name: Add each selected bundle value to the update body
+      ansible.builtin.set_fact:
+        custom_fields_project_default_body_values: >-
+          {{ custom_fields_project_default_body_values + [
+             {'id': custom_fields_project_default_value.id,
+              '$type': custom_fields_project_default_value['$type']} ] }}
+      loop: "{{ custom_fields_project_default_selected_values | default([]) }}"
+      loop_control:
+        loop_var: custom_fields_project_default_value
+        label: "{{ custom_fields_project_default_value.name }}"
+      when:
+        - not ansible_check_mode
+        - custom_fields_attachment_target.id is defined
+        - custom_fields_project_default_values_differ | bool
+
+    - name: Update the project default values when they differ
+      when:
+        - not ansible_check_mode
+        - custom_fields_attachment_target.id is defined
+        - custom_fields_project_default_values_differ | bool
+      block:
+        - name: Request the project default-values update
+          ansible.builtin.uri:
+            url: "{{ youtrack_url }}{{ custom_fields_projects_path }}/{{ custom_fields_project_now.id }}/customFields\
+              /{{ custom_fields_attachment_target.id }}?fields=defaultValues(name)"
+            method: POST
+            headers:
+              Accept: application/json
+              Authorization: "Bearer {{ youtrack_api_key }}"
+            body_format: json
+            body: >-
+              {{ {'$type': custom_fields_project_default_response.json['$type'],
+                  'defaultValues': custom_fields_project_default_body_values} }}
+            status_code: [200, 201]
+            validate_certs: "{{ custom_fields_validate_certs }}"
+            return_content: true
+          changed_when: true
+          no_log: true
+          register: custom_fields_project_default_updated
+      rescue:
+        - name: Stop when the project default values cannot be updated
+          ansible.builtin.fail:
+            msg: >-
+              Setting default values of custom field {{ custom_fields_item.name }} in project
+              {{ custom_fields_project }} failed with HTTP status
+              {{ ansible_failed_result.status | default('unknown') }}. Server response:
+              {{ ansible_failed_result.content | default('none') | truncate(300) }}
