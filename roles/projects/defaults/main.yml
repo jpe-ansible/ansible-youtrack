@@ -1,0 +1,11 @@
+---
+projects_declared: []
+
+# Entries requested per page. Pages are read until one comes back empty, so a longer list is read in full.
+projects_page_size: 100
+
+# Most entries that one list read may return. Pages beyond this limit stop the run rather than leave a partial list.
+projects_read_limit: 10000
+
+projects_path: /api/admin/projects
+projects_users_path: /api/users

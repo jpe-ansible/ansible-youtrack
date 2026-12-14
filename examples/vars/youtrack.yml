@@ -3,6 +3,13 @@
 youtrack_url: https://youtrack.example.com
 youtrack_api_key: "{{ lookup('ansible.builtin.env', 'YOUTRACK_API_KEY') }}"
 
+# Projects are created before the bundle and field roles that attach configuration to them.
+projects_declared:
+  - short_name: DEMO
+    name: Demonstration Project
+    leader: example-leader
+    description: Example project
+
 # Bundles run first, because the custom fields below name them.
 bundles_enum:
   - name: Types

@@ -5,6 +5,7 @@
   vars_files:
     - vars/youtrack.yml
   roles:
+    - jpe_ansible.youtrack.projects
     - jpe_ansible.youtrack.bundles
     - jpe_ansible.youtrack.custom_fields
     - jpe_ansible.youtrack.link_types

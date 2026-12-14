@@ -1,0 +1,37 @@
+---
+- name: Set the certificate check for the project requests
+  ansible.builtin.set_fact:
+    projects_validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+
+- name: Stop when two declared projects have the same short name
+  ansible.builtin.assert:
+    that:
+      - >-
+        projects_declared | default([]) | map(attribute='short_name') | unique | list
+        | length == projects_declared | default([]) | length
+    fail_msg: "Two declared projects have the same short_name. Each project short name must be unique."
+  when: projects_declared | default([]) | length > 0
+
+- name: Read every project
+  ansible.builtin.include_tasks: read_page.yml
+  when: projects_declared | default([]) | length > 0
+  vars:
+    projects_paged_url: "{{ youtrack_url }}{{ projects_path }}\
+      ?fields=id,shortName,name,description,archived,leader(id,login)"
+    projects_paged_size: "{{ projects_page_size }}"
+    projects_paged_max: "{{ projects_read_limit }}"
+    projects_paged_skip: 0
+    projects_paged_rows: []
+    projects_paged_validate_certs: "{{ projects_validate_certs }}"
+
+- name: Keep the projects read for the project tasks
+  ansible.builtin.set_fact:
+    projects_before: "{{ projects_paged_result }}"
+  when: projects_declared | default([]) | length > 0
+
+- name: Ensure each declared project exists with its name, leader and state
+  ansible.builtin.include_tasks: project.yml
+  loop: "{{ projects_declared | default([]) }}"
+  loop_control:
+    loop_var: projects_item
+    label: "{{ projects_item.short_name }}"

@@ -1,0 +1,196 @@
+---
+- name: Find the current project by short name
+  ansible.builtin.set_fact:
+    projects_now: >-
+      {{ projects_before | selectattr('shortName', 'equalto', projects_item.short_name)
+         | list | first | default({}, true) }}
+
+- name: Find the declared project leader by login
+  block:
+    - name: Request users matching the declared project leader
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}{{ projects_users_path }}?fields=id,login&query={{ projects_item.leader | urlencode }}"
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ projects_validate_certs }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: projects_leader_response
+  rescue:
+    - name: Stop when the project leader cannot be looked up
+      ansible.builtin.fail:
+        msg: >-
+          Looking up project leader login {{ projects_item.leader }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Stop when the leader search does not return a list
+  ansible.builtin.assert:
+    that:
+      - projects_leader_response.json is sequence
+      - projects_leader_response.json is not mapping
+    fail_msg: "Looking up project leader login {{ projects_item.leader }} returned a response that is not a list."
+
+- name: Keep only users whose login exactly matches the declared leader
+  ansible.builtin.set_fact:
+    projects_leader_matches: >-
+      {{ projects_leader_response.json | selectattr('login', 'equalto', projects_item.leader) | list }}
+
+- name: Stop when no user has the declared project leader login
+  ansible.builtin.fail:
+    msg: "No YouTrack user exactly matches project leader login {{ projects_item.leader }}."
+  when: projects_leader_matches | length == 0
+
+- name: Stop when more than one user has the declared project leader login
+  ansible.builtin.fail:
+    msg: "More than one YouTrack user exactly matches project leader login {{ projects_item.leader }}."
+  when: projects_leader_matches | length > 1
+
+- name: Keep the matched YouTrack leader
+  ansible.builtin.set_fact:
+    projects_leader: "{{ projects_leader_matches | first }}"
+
+- name: Clear the result of an earlier create request
+  ansible.builtin.set_fact:
+    projects_created: {}
+
+- name: Create the project when it is missing
+  when: projects_now.id is not defined
+  block:
+    - name: Report the project that check mode would create
+      ansible.builtin.debug:
+        msg: "Would create project {{ projects_item.short_name }}."
+      changed_when: true
+      when: ansible_check_mode
+
+    - name: Request the new project
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}{{ projects_path }}?fields=id,shortName"
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        body_format: json
+        body:
+          name: "{{ projects_item.name }}"
+          shortName: "{{ projects_item.short_name }}"
+          leader:
+            id: "{{ projects_leader.id }}"
+          description: "{{ projects_item.description | default('') }}"
+        status_code: [200, 201]
+        validate_certs: "{{ projects_validate_certs }}"
+        return_content: true
+      when: not ansible_check_mode
+      changed_when: true
+      no_log: true
+      register: projects_created
+    - name: Stop when the created project has no id
+      ansible.builtin.assert:
+        that:
+          - projects_created.json.id is defined
+        fail_msg: "Creating project {{ projects_item.short_name }} returned no project id."
+      when: not ansible_check_mode
+  rescue:
+    - name: Stop when the project cannot be created
+      ansible.builtin.fail:
+        msg: >-
+          Creating project {{ projects_item.short_name }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}. Server response:
+          {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+- name: Keep the id of the existing or newly created project
+  ansible.builtin.set_fact:
+    projects_target_id: >-
+      {{ projects_created.json.id if projects_created.json is defined else
+         (projects_now.id | default('')) }}
+
+- name: Archive the new project when the declaration requests it
+  when:
+    - projects_now.id is not defined
+    - projects_item.archived | default(false)
+  block:
+    - name: Report the archive operation that check mode would make
+      ansible.builtin.debug:
+        msg: "Would archive project {{ projects_item.short_name }}."
+      changed_when: true
+      when: ansible_check_mode
+
+    - name: Request the archive of the new project
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}{{ projects_path }}/{{ projects_target_id }}?fields=id"
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        body_format: json
+        body:
+          archived: true
+        status_code: [200, 201]
+        validate_certs: "{{ projects_validate_certs }}"
+        return_content: true
+      when: not ansible_check_mode
+      changed_when: true
+      no_log: true
+      register: projects_archived
+  rescue:
+    - name: Stop when the new project cannot be archived
+      ansible.builtin.fail:
+        msg: >-
+          Archiving new project {{ projects_item.short_name }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}. Server response:
+          {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+- name: List the existing project attributes that differ from the declaration
+  ansible.builtin.set_fact:
+    projects_update_keys: >-
+      {{ (['name'] if projects_now.name | default('') != projects_item.name else [])
+         + (['description'] if projects_now.description | default('', true)
+            != projects_item.description | default('') else [])
+         + (['leader'] if projects_now.leader.id | default('', true) != projects_leader.id else [])
+         + (['archived'] if projects_now.archived | default(false)
+            != projects_item.archived | default(false) else []) }}
+    projects_update_body: >-
+      {{ ({'name': projects_item.name} if projects_now.name | default('') != projects_item.name else {})
+         | combine({'description': projects_item.description | default('')}
+           if projects_now.description | default('', true) != projects_item.description | default('') else {})
+         | combine({'leader': {'id': projects_leader.id}}
+           if projects_now.leader.id | default('', true) != projects_leader.id else {})
+         | combine({'archived': projects_item.archived | default(false)}
+           if projects_now.archived | default(false) != projects_item.archived | default(false) else {}) }}
+
+- name: Update the existing project when its attributes differ
+  when:
+    - projects_now.id is defined
+    - projects_update_keys | length > 0
+  block:
+    - name: Report the project update that check mode would make
+      ansible.builtin.debug:
+        msg: "Would update project {{ projects_item.short_name }}: {{ projects_update_keys | join(', ') }}."
+      changed_when: true
+      when: ansible_check_mode
+
+    - name: Request the project update
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}{{ projects_path }}/{{ projects_now.id }}?fields=id"
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        body_format: json
+        body: "{{ projects_update_body }}"
+        status_code: [200, 201]
+        validate_certs: "{{ projects_validate_certs }}"
+        return_content: true
+      when: not ansible_check_mode
+      changed_when: true
+      no_log: true
+      register: projects_updated
+  rescue:
+    - name: Stop when the project cannot be updated
+      ansible.builtin.fail:
+        msg: >-
+          Updating project {{ projects_item.short_name }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}. Server response:
+          {{ ansible_failed_result.content | default('none') | truncate(300) }}

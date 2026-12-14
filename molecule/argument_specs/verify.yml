@@ -1,5 +1,5 @@
 ---
-- name: Verify the argument specs of the bundles, custom_fields, link_types, export and service_tokens roles
+- name: Verify the argument specs of the bundles, custom_fields, link_types, projects, export and service_tokens roles
   hosts: all
   gather_facts: false
   vars:
@@ -7,6 +7,7 @@
       bundles: "{{ argspec_bundles.argument_specs.main.options }}"
       custom_fields: "{{ argspec_custom_fields.argument_specs.main.options }}"
       link_types: "{{ argspec_link_types.argument_specs.main.options }}"
+      projects: "{{ argspec_projects.argument_specs.main.options }}"
       export: "{{ argspec_export.argument_specs.main.options }}"
       service_tokens: "{{ argspec_service_tokens.argument_specs.main.options }}"
     argspec_connection:
@@ -239,6 +240,33 @@
         provided: >-
           {{ argspec_connection | combine({'link_types_declared': [{'name': 'Part',
             'source_to_target': 'Part of'}]}) }}
+      - name: projects accepts a complete project declaration
+        role: projects
+        expect: pass
+        provided: >-
+          {{ argspec_connection | combine({'projects_declared': [{'short_name': 'DEMO',
+            'name': 'Demonstration Project', 'leader': 'example-leader', 'description': 'Example project',
+            'archived': false}]}) }}
+      - name: projects accepts default description and archived values
+        role: projects
+        expect: pass
+        provided: >-
+          {{ argspec_connection | combine({'projects_declared': [{'short_name': 'DEMO',
+            'name': 'Demonstration Project', 'leader': 'example-leader'}]}) }}
+      - name: projects rejects a declaration without a short name
+        role: projects
+        expect: fail
+        error: "short_name found in projects_declared"
+        provided: >-
+          {{ argspec_connection | combine({'projects_declared': [{'name': 'Demonstration Project',
+            'leader': 'example-leader'}]}) }}
+      - name: projects rejects a non-boolean archived value
+        role: projects
+        expect: fail
+        error: "archived"
+        provided: >-
+          {{ argspec_connection | combine({'projects_declared': [{'short_name': 'DEMO',
+            'name': 'Demonstration Project', 'leader': 'example-leader', 'archived': 'sometimes'}]}) }}
       - name: export accepts a connection with a destination and sections
         role: export
         expect: pass
@@ -304,6 +332,11 @@
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../../roles/link_types/meta/argument_specs.yml"
         name: argspec_link_types
+
+    - name: Load the projects argument spec
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../roles/projects/meta/argument_specs.yml"
+        name: argspec_projects
 
     - name: Load the export argument spec
       ansible.builtin.include_vars:
