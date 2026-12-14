@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.7.2...v0.8.0) (2026-12-14)
+
+
+### Features
+
+* **custom_fields:** set per-project default values and detach fields ([#42](https://github.com/jpe-ansible/ansible-youtrack/issues/42)) ([1650324](https://github.com/jpe-ansible/ansible-youtrack/commit/1650324e9cb5a8ebe38044f65adb7f2a21cf6283))
+* **projects:** add the projects role ([#39](https://github.com/jpe-ansible/ansible-youtrack/issues/39)) ([3f2cfc8](https://github.com/jpe-ansible/ansible-youtrack/commit/3f2cfc8528129f81d000b922ac9080fafe5164a0))
+
 ## [0.7.2](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.7.1...v0.7.2) (2026-12-12)
 
 
