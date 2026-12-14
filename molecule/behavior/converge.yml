@@ -25,3 +25,5 @@
       ansible.builtin.include_tasks: cases/export.yml
     - name: Run the service_tokens cases
       ansible.builtin.include_tasks: cases/service_tokens.yml
+    - name: Run the hub_roles cases
+      ansible.builtin.include_tasks: cases/hub_roles.yml

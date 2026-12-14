@@ -1,5 +1,5 @@
 ---
-- name: Verify the argument specs of the bundles, custom_fields, link_types, projects, export and service_tokens roles
+- name: Verify the argument specs of the collection roles
   hosts: all
   gather_facts: false
   vars:
@@ -10,6 +10,7 @@
       projects: "{{ argspec_projects.argument_specs.main.options }}"
       export: "{{ argspec_export.argument_specs.main.options }}"
       service_tokens: "{{ argspec_service_tokens.argument_specs.main.options }}"
+      hub_roles: "{{ argspec_hub_roles.argument_specs.main.options }}"
     argspec_connection:
       youtrack_url: https://youtrack.example.com
       youtrack_api_key: example-token
@@ -355,6 +356,24 @@
         error: "service_tokens_declared"
         provided: >-
           {{ argspec_connection | combine({'service_tokens_declared': ['svc-example']}) }}
+      - name: hub_roles accepts a target role copied with one denied permission
+        role: hub_roles
+        expect: pass
+        provided: >-
+          {{ argspec_connection | combine({'hub_roles':
+            [{'name': 'Automation Accounts', 'copy_from': 'Agent', 'deny': ['Delete Issue']}]}) }}
+      - name: hub_roles rejects a declaration without a source role
+        role: hub_roles
+        expect: fail
+        error: "copy_from found in hub_roles"
+        provided: >-
+          {{ argspec_connection | combine({'hub_roles': [{'name': 'Automation Accounts', 'deny': []}]}) }}
+      - name: hub_roles rejects an entry that is not a mapping
+        role: hub_roles
+        expect: fail
+        error: "hub_roles"
+        provided: >-
+          {{ argspec_connection | combine({'hub_roles': ['Automation Accounts']}) }}
 
   tasks:
     - name: Load the bundles argument spec
@@ -386,6 +405,11 @@
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../../roles/service_tokens/meta/argument_specs.yml"
         name: argspec_service_tokens
+
+    - name: Load the hub_roles argument spec
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../roles/hub_roles/meta/argument_specs.yml"
+        name: argspec_hub_roles
 
     - name: Check each argument spec case
       ansible.builtin.include_tasks: tasks/check_case.yml

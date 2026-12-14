@@ -1,0 +1,46 @@
+---
+argument_specs:
+  main:
+    short_description: Create Hub roles from source roles while excluding listed permissions.
+    options:
+      youtrack_url:
+        type: str
+        required: true
+        description: Base URL of the YouTrack server, for example https://youtrack.example.com. No trailing slash.
+      youtrack_api_key:
+        type: str
+        required: true
+        no_log: true
+        description: >-
+          Permanent token of a Hub administrator with permission to update roles. Sent as a bearer token and never
+          logged.
+      youtrack_validate_certs:
+        type: bool
+        required: false
+        default: true
+        description: Verify the server certificate. Set to false only for a test server with a self-signed certificate.
+      hub_roles_hub_url:
+        type: str
+        required: false
+        default: "{{ youtrack_url }}/hub/api/rest"
+        description: Hub REST API base URL.
+      hub_roles:
+        type: list
+        elements: dict
+        required: false
+        default: []
+        description: Hub roles to synchronize from source roles.
+        options:
+          name:
+            type: str
+            required: true
+            description: Exact name of the target Hub role to create or synchronize.
+          copy_from:
+            type: str
+            required: true
+            description: Exact name of the source Hub role whose permissions are copied.
+          deny:
+            type: list
+            elements: str
+            required: true
+            description: Permission keys or names to exclude from the target role.

@@ -1,0 +1,16 @@
+---
+- name: Stop when a target role is declared more than once
+  ansible.builtin.assert:
+    that:
+      - >-
+        hub_roles | default([]) | map(attribute='name') | unique | list | length
+        == hub_roles | default([]) | length
+    fail_msg: "Each target role may be declared only once in hub_roles."
+  when: hub_roles | default([]) | length > 0
+
+- name: Ensure each target Hub role matches its source permissions minus denied permissions
+  ansible.builtin.include_tasks: role.yml
+  loop: "{{ hub_roles | default([]) }}"
+  loop_control:
+    loop_var: hub_roles_item
+    label: "{{ hub_roles_item.name }}"
