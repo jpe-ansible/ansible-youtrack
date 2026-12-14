@@ -1,0 +1,65 @@
+---
+- name: Stop when the role permission list is longer than the read limit
+  ansible.builtin.fail:
+    msg: >-
+      Hub role {{ role_permissions_paged_role }} has more than 10000 permissions.
+      The run stopped rather than act on a partial list.
+  when: role_permissions_paged_skip | int > 10000
+
+- name: Read one page of role permissions
+  block:
+    - name: Request the role permission page
+      ansible.builtin.uri:
+        url: >-
+          {{ role_permissions_paged_url }}&$top=100&$skip={{ role_permissions_paged_skip }}
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: role_permissions_paged_response
+  rescue:
+    - name: Stop when the role permission page cannot be read
+      ansible.builtin.fail:
+        msg: >-
+          Reading permissions for Hub role {{ role_permissions_paged_role }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the permission page from the response
+  ansible.builtin.set_fact:
+    role_permissions_paged_current: >-
+      {{ role_permissions_paged_response.json.permissions
+         if role_permissions_paged_response.json is mapping
+         else role_permissions_paged_response.json }}
+
+- name: Stop when the role permission response is not a list
+  ansible.builtin.assert:
+    that:
+      - role_permissions_paged_current is sequence
+      - role_permissions_paged_current is not string
+      - role_permissions_paged_current is not mapping
+    fail_msg: >-
+      Reading permissions for Hub role {{ role_permissions_paged_role }} returned a response that is not a list.
+
+- name: Keep the complete role permission list when the page is empty
+  ansible.builtin.set_fact:
+    role_permissions_paged_result: "{{ role_permissions_paged_rows }}"
+  when: role_permissions_paged_current | length == 0
+
+- name: Keep the rows and offset for the next role permission page
+  ansible.builtin.set_fact:
+    role_permissions_paged_next_rows: "{{ role_permissions_paged_rows + role_permissions_paged_current }}"
+    role_permissions_paged_next_skip: >-
+      {{ role_permissions_paged_skip | int
+         + role_permissions_paged_current | length }}
+  when: role_permissions_paged_current | length > 0
+
+- name: Read the next role permission page
+  ansible.builtin.include_tasks: read_permissions.yml
+  when: role_permissions_paged_current | length > 0
+  vars:
+    role_permissions_paged_rows: "{{ role_permissions_paged_next_rows }}"
+    role_permissions_paged_skip: "{{ role_permissions_paged_next_skip }}"
