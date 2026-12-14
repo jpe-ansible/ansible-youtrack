@@ -111,7 +111,7 @@
         that:
           - stub_writes | length == 1
           - stub_writes[0].request.method == 'DELETE'
-          - stub_writes[0].request.urlPath == '/api/admin/projects/0-1/customFields/60-1'
+          - stub_writes[0].request.url == '/api/admin/projects/0-1/customFields/60-1'
         fail_msg: "The detach case did not send exactly one project-field deletion."
 
 - name: Case custom_fields detach - refuse to detach a field that has issue values
@@ -183,7 +183,7 @@
         that:
           - stub_writes | length == 1
           - stub_writes[0].request.method == 'DELETE'
-          - stub_writes[0].request.urlPath == '/api/admin/projects/0-1/customFields/60-1'
+          - stub_writes[0].request.url == '/api/admin/projects/0-1/customFields/60-1'
         fail_msg: "The explicit detach_with_values setting did not allow detachment."
 
 - name: Case custom_fields detach - an unattached field in the project is a no-op
