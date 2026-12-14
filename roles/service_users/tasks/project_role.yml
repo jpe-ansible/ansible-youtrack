@@ -71,7 +71,7 @@
         return_content: true
       check_mode: false
       no_log: true
-      register: service_users_project_response
+      register: service_users_global_project_response
   rescue:
     - name: Stop when the global Hub project lookup fails
       ansible.builtin.fail:
@@ -99,7 +99,7 @@
         return_content: true
       check_mode: false
       no_log: true
-      register: service_users_project_response
+      register: service_users_named_project_response
   rescue:
     - name: Stop when the Hub project lookup fails
       ansible.builtin.fail:
@@ -110,9 +110,9 @@
 - name: Keep the Hub project list from the response
   ansible.builtin.set_fact:
     service_users_project_list: >-
-      {{ service_users_project_response.json.projects | default([])
+      {{ service_users_named_project_response.json.projects | default([])
          if service_users_role_item.project is defined
-         else [service_users_project_response.json] }}
+         else [service_users_global_project_response.json] }}
   no_log: true
 
 - name: Stop when the Hub project lookup does not return a list
