@@ -61,7 +61,7 @@
             {'name': 'Demonstration Project', 'shortName': 'DEMO', 'leader': {'id': 'user-1'},
             'description': 'Example project'}
           - stub_writes[1].request.url == '/api/admin/projects/DEMO-1?fields=id'
-          - stub_writes[1].request.body | from_json == {'archived': true}
+          - "stub_writes[1].request.body | from_json == {'archived': true}"
           - stub_reads | length == 2
           - stub_reads[0].request.url is search('^/api/admin/projects\\?fields=')
           - "'query=example-leader' in stub_reads[1].request.url"
