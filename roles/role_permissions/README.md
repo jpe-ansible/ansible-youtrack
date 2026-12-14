@@ -11,7 +11,7 @@ roles:
     vars:
       youtrack_url: https://youtrack.example.com
       youtrack_api_key: "{{ lookup('ansible.builtin.env', 'YOUTRACK_API_KEY') }}"
-      youtrack_role_permissions_deny:
+      role_permissions_deny:
         - role: Agent
           permissions:
             - Delete Issue
@@ -24,9 +24,9 @@ roles:
 | `youtrack_url` | str | Yes | None | Base URL of the YouTrack server, for example `https://youtrack.example.com`. No trailing slash. |
 | `youtrack_api_key` | str | Yes | None | Permanent token for a Hub administrator with role management permissions. Sent as a bearer token and never printed. |
 | `youtrack_validate_certs` | bool | No | `true` | Verify the server certificate. Set to `false` only for a test server with a self-signed certificate. |
-| `youtrack_role_permissions_deny` | list of dict | No | `[]` | Permissions to remove from named roles. |
+| `role_permissions_deny` | list of dict | No | `[]` | Permissions to remove from named roles. |
 
-Each entry of `youtrack_role_permissions_deny` has:
+Each entry of `role_permissions_deny` has:
 
 - `role` (str, required): exact name of an existing Hub role.
 - `permissions` (list of str, required): exact permission keys or names to remove from the role. For example,

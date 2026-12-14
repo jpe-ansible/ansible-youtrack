@@ -19,7 +19,7 @@ argument_specs:
         required: false
         default: true
         description: Verify the server certificate. Set to false only for a test server with a self-signed certificate.
-      youtrack_role_permissions_deny:
+      role_permissions_deny:
         type: list
         elements: dict
         required: false

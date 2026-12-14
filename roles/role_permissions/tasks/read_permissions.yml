@@ -52,7 +52,9 @@
 - name: Keep the rows and offset for the next role permission page
   ansible.builtin.set_fact:
     role_permissions_paged_next_rows: "{{ role_permissions_paged_rows + role_permissions_paged_current }}"
-    role_permissions_paged_next_skip: "{{ role_permissions_paged_skip | int + role_permissions_paged_current | length }}"
+    role_permissions_paged_next_skip: >-
+      {{ role_permissions_paged_skip | int
+         + role_permissions_paged_current | length }}
   when: role_permissions_paged_current | length > 0
 
 - name: Read the next role permission page
