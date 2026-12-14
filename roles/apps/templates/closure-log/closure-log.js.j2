@@ -1,0 +1,61 @@
+const entities = require('@jetbrains/youtrack-scripting-api/entities');
+const http = require('@jetbrains/youtrack-scripting-api/http');
+
+function escapeSlackText(value) {
+  return String(value || '')
+    .replace(/[\r\n\t\u2028\u2029]+/g, ' ')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+exports.rule = entities.Issue.onChange({
+  title: 'Post a Slack message when an issue is resolved',
+  guard: (ctx) => ctx.issue.becomesResolved,
+  action: (ctx) => {
+    try {
+      const issue = ctx.issue;
+      let newestComment = null;
+      issue.comments.added.forEach((comment) => {
+        if (!newestComment || comment.created >= newestComment.created) {
+          newestComment = comment;
+        }
+      });
+
+      const reason = newestComment
+        ? escapeSlackText(String(newestComment.text || '').replace(/[\r\n\t\u2028\u2029]+/g, ' ').slice(0, 200))
+        : 'none';
+      const duplicateIssues = issue.links['duplicates'];
+      const duplicate = duplicateIssues && duplicateIssues.isNotEmpty()
+        ? duplicateIssues.first()
+        : null;
+      const duplicateText = duplicate
+        ? ` · <${duplicate.url}|dup of ${duplicate.idReadable}>`
+        : '';
+      const message = `:lock: <${issue.url}|${issue.idReadable}> ${escapeSlackText(issue.summary)} → ${issue.fields.State.name} · by ${ctx.currentUser.login} · reason: ${reason}${duplicateText}`;
+
+      const connection = new http.Connection('https://slack.com/api');
+      connection.bearerAuth(ctx.settings.slack_token);
+      connection.addHeader('Content-Type', 'application/json; charset=utf-8');
+      const response = connection.postSync('/chat.postMessage', null, JSON.stringify({
+        channel: ctx.settings.slack_channel,
+        text: message
+      }));
+      if (!response || !response.isSuccess || !JSON.parse(response.response).ok) {
+        console.warn('Closure Log could not post the Slack message.');
+      }
+    } catch (error) {
+      console.warn('Closure Log could not post the Slack message.');
+    }
+  },
+  requirements: {
+    State: {
+      type: entities.State.fieldType
+    },
+    Duplicate: {
+      type: entities.IssueLinkPrototype,
+      outward: 'duplicates',
+      inward: 'is duplicated by'
+    }
+  }
+});

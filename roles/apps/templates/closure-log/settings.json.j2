@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "title": "Closure Log Settings",
+  "description": "Slack destination and authentication for closure notifications.",
+  "properties": {
+    "slack_channel": {
+      "type": "string",
+      "title": "Slack channel ID",
+      "minLength": 1
+    },
+    "slack_token": {
+      "type": "string",
+      "title": "Slack bot token",
+      "format": "secret",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "slack_channel",
+    "slack_token"
+  ]
+}
