@@ -221,3 +221,10 @@
   loop_control:
     loop_var: custom_fields_project
     label: "{{ custom_fields_item.name }} in {{ custom_fields_project }}"
+
+- name: Detach the custom field from its requested projects
+  ansible.builtin.include_tasks: detach.yml
+  loop: "{{ custom_fields_item.detach_from | default([]) }}"
+  loop_control:
+    loop_var: custom_fields_detach_project
+    label: "{{ custom_fields_item.name }} from {{ custom_fields_detach_project }}"

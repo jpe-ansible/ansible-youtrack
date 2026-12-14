@@ -179,3 +179,6 @@
           Setting canBeEmpty of custom field {{ custom_fields_item.name }} in project {{ custom_fields_project }} failed
           with HTTP status {{ ansible_failed_result.status | default('unknown') }}. Server response:
           {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+- name: Ensure the default values of the custom field in this project
+  ansible.builtin.include_tasks: project_default_values.yml

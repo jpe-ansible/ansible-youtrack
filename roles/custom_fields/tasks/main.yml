@@ -12,6 +12,13 @@
     fail_msg: "Two declared custom fields have the same name. Each custom field name must be unique."
   when: custom_fields_declared | default([]) | length > 0
 
+- name: Validate custom field declarations before reading or changing fields
+  ansible.builtin.include_tasks: preflight.yml
+  loop: "{{ custom_fields_declared | default([]) }}"
+  loop_control:
+    loop_var: custom_fields_item
+    label: "{{ custom_fields_item.name }}"
+
 - name: Read the enum bundles
   ansible.builtin.include_tasks: read_list.yml
   when: custom_fields_declared | default([]) | length > 0

@@ -1,0 +1,268 @@
+---
+- name: Define the common mocked reads for existing enum fields
+  ansible.builtin.set_fact:
+    custom_fields_default_values_common_mappings:
+      - request:
+          method: GET
+          urlPath: /api/admin/customFieldSettings/bundles/enum
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: [{id: "10-1", name: Types}]}
+      - request:
+          method: GET
+          urlPath: /api/admin/customFieldSettings/bundles/enum
+          queryParameters: {"$skip": {equalTo: "1"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+      - request:
+          method: GET
+          urlPath: /api/admin/customFieldSettings/bundles/state
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+      - request:
+          method: GET
+          urlPath: /api/admin/projects
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody: [{id: "0-1", shortName: DEMO}, {id: "0-2", shortName: SAMPLE}]
+      - request:
+          method: GET
+          urlPath: /api/admin/projects
+          queryParameters: {"$skip": {equalTo: "2"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+      - request:
+          method: GET
+          urlPath: /api/admin/customFieldSettings/customFields
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody: [{id: "58-1", name: Type, fieldType: {id: "enum[1]"}}]
+      - request:
+          method: GET
+          urlPath: /api/admin/customFieldSettings/customFields
+          queryParameters: {"$skip": {equalTo: "1"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+      - request:
+          method: GET
+          urlPath: /api/admin/projects/0-1/customFields
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody:
+            - id: "60-1"
+              canBeEmpty: true
+              field: {id: "58-1", name: Type}
+              bundle: {id: "10-1", name: Types}
+      - request:
+          method: GET
+          urlPath: /api/admin/projects/0-1/customFields
+          queryParameters: {"$skip": {equalTo: "1"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+      - request:
+          method: GET
+          urlPath: /api/admin/projects/0-2/customFields
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody:
+            - id: "61-1"
+              canBeEmpty: true
+              field: {id: "58-1", name: Type}
+              bundle: {id: "10-1", name: Types}
+      - request:
+          method: GET
+          urlPath: /api/admin/projects/0-2/customFields
+          queryParameters: {"$skip": {equalTo: "1"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+
+- name: Case custom_fields - set project defaults and prefer the override over the field-level value
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the mappings for two project fields with empty defaults
+      ansible.builtin.set_fact:
+        stub_mappings: >-
+          {{ custom_fields_default_values_common_mappings + [
+            {'request': {'method': 'GET', 'urlPath': '/api/admin/projects/0-1/customFields/60-1'},
+             'response': {'status': 200, 'headers': stub_json, 'jsonBody': {
+               'id': '60-1', '$type': 'EnumProjectCustomField',
+               'bundle': {'values': [
+                 {'id': '20-1', 'name': 'Bug', '$type': 'EnumBundleElement'},
+                 {'id': '20-2', 'name': 'Feature', '$type': 'EnumBundleElement'}]},
+               'defaultValues': []}}},
+            {'request': {'method': 'GET', 'urlPath': '/api/admin/projects/0-2/customFields/61-1'},
+             'response': {'status': 200, 'headers': stub_json, 'jsonBody': {
+               'id': '61-1', '$type': 'EnumProjectCustomField',
+               'bundle': {'values': [
+                 {'id': '30-1', 'name': 'Bug', '$type': 'EnumBundleElement'},
+                 {'id': '30-2', 'name': 'Feature', '$type': 'EnumBundleElement'}]},
+               'defaultValues': []}}},
+            {'request': {'method': 'POST', 'urlPath': '/api/admin/projects/0-1/customFields/60-1'},
+             'response': {'status': 200, 'headers': stub_json, 'jsonBody': {'id': '60-1'}}},
+            {'request': {'method': 'POST', 'urlPath': '/api/admin/projects/0-2/customFields/61-1'},
+             'response': {'status': 200, 'headers': stub_json, 'jsonBody': {'id': '61-1'}}}
+          ] }}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the custom_fields role with field defaults and a project override
+      ansible.builtin.include_role:
+        name: custom_fields
+      vars:
+        custom_fields_declared:
+          - name: Type
+            field_type: enum[1]
+            bundle: Types
+            default_values: [Bug]
+            projects: [DEMO]
+            project_overrides:
+              - project: SAMPLE
+                default_values: [Feature]
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the field default and override default were written with their element types
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 2
+          - >-
+            stub_writes[0].request.url.startswith(
+            '/api/admin/projects/0-1/customFields/60-1?fields=defaultValues(name)')
+          - >-
+            stub_writes[0].request.body | from_json ==
+            {'$type': 'EnumProjectCustomField',
+             'defaultValues': [{'id': '20-1', '$type': 'EnumBundleElement'}]}
+          - >-
+            stub_writes[1].request.url.startswith(
+            '/api/admin/projects/0-2/customFields/61-1?fields=defaultValues(name)')
+          - >-
+            stub_writes[1].request.body | from_json ==
+            {'$type': 'EnumProjectCustomField',
+             'defaultValues': [{'id': '30-2', '$type': 'EnumBundleElement'}]}
+        fail_msg: "The project default values or override were not applied as declared."
+
+- name: Case custom_fields - default values already match as a set and send no writes
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the mappings for a field whose defaults match in another order
+      ansible.builtin.set_fact:
+        stub_mappings: >-
+          {{ custom_fields_default_values_common_mappings + [
+            {'request': {'method': 'GET', 'urlPath': '/api/admin/projects/0-1/customFields/60-1'},
+             'response': {'status': 200, 'headers': stub_json, 'jsonBody': {
+               'id': '60-1', '$type': 'EnumProjectCustomField',
+               'bundle': {'values': [
+                 {'id': '20-1', 'name': 'Bug', '$type': 'EnumBundleElement'},
+                 {'id': '20-2', 'name': 'Feature', '$type': 'EnumBundleElement'}]},
+               'defaultValues': [{'name': 'Bug'}, {'name': 'Feature'}]}}}
+          ] }}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the custom_fields role with the same defaults in another order
+      ansible.builtin.include_role:
+        name: custom_fields
+      vars:
+        custom_fields_declared:
+          - name: Type
+            field_type: enum[1]
+            bundle: Types
+            default_values: [Feature, Bug]
+            projects: [DEMO]
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert an order-only difference sends no writes
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+        fail_msg: "The role updated project defaults that already matched as a set."
+
+- name: Case custom_fields - a default value absent from the project bundle is refused without a write
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the mappings for a bundle that does not contain the requested value
+      ansible.builtin.set_fact:
+        stub_mappings: >-
+          {{ custom_fields_default_values_common_mappings + [
+            {'request': {'method': 'GET', 'urlPath': '/api/admin/projects/0-1/customFields/60-1'},
+             'response': {'status': 200, 'headers': stub_json, 'jsonBody': {
+               'id': '60-1', '$type': 'EnumProjectCustomField',
+               'bundle': {'values': [
+                 {'id': '20-1', 'name': 'Bug', '$type': 'EnumBundleElement'}]},
+               'defaultValues': []}}},
+            {'request': {'method': 'POST', 'urlPath': '/api/admin/projects/0-1/customFields/60-1'},
+             'response': {'status': 200, 'headers': stub_json, 'jsonBody': {'id': '60-1'}}}
+          ] }}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the custom_fields role, which must refuse the missing default value
+      block:
+        - name: Include the custom_fields role
+          ansible.builtin.include_role:
+            name: custom_fields
+          vars:
+            custom_fields_declared:
+              - name: Type
+                field_type: enum[1]
+                bundle: Types
+                default_values: [Missing]
+                projects: [DEMO]
+        - name: Fail when the missing default value was accepted
+          ansible.builtin.fail:
+            msg: "The role accepted a default value that is absent from the project field bundle."
+      rescue:
+        - name: Confirm the refusal names the field, project and missing value
+          ansible.builtin.assert:
+            that:
+              - "'Missing' in ansible_failed_result.msg"
+              - "'Type' in ansible_failed_result.msg"
+              - "'DEMO' in ansible_failed_result.msg"
+              - "youtrack_api_key not in ansible_failed_result.msg"
+            fail_msg: "The missing default-value refusal did not name the field, project and value."
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the failed case sent no writes
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+        fail_msg: "The missing default-value case sent a write."
+
+- name: Case custom_fields - default values on a non-bundle field are refused before any write
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the common mappings for the field declaration
+      ansible.builtin.set_fact:
+        stub_mappings: "{{ custom_fields_default_values_common_mappings }}"
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the custom_fields role, which must refuse the non-bundle default values
+      block:
+        - name: Include the custom_fields role
+          ansible.builtin.include_role:
+            name: custom_fields
+          vars:
+            custom_fields_declared:
+              - name: Due Date
+                field_type: date
+                default_values: [Tomorrow]
+        - name: Fail when the non-bundle default values were accepted
+          ansible.builtin.fail:
+            msg: "The role accepted default_values for a non-bundle field."
+      rescue:
+        - name: Confirm the refusal names the unsupported declaration
+          ansible.builtin.assert:
+            that:
+              - "'default_values' in ansible_failed_result.msg"
+              - "'bundle-backed' in ansible_failed_result.msg"
+              - "youtrack_api_key not in ansible_failed_result.msg"
+            fail_msg: "The non-bundle default-value refusal did not explain the restriction."
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the refused declaration sent no writes
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+        fail_msg: "The non-bundle default-value case sent a write."
