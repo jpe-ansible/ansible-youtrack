@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.8.0...v0.9.0) (2026-12-14)
+
+
+### Features
+
+* **apps:** install the closure-log app with JetBrains' youtrack-app CLI ([#46](https://github.com/jpe-ansible/ansible-youtrack/issues/46)) ([3146d94](https://github.com/jpe-ansible/ansible-youtrack/commit/3146d94e527bd808531bb3ac76e172700017a17e))
+* **role_permissions:** remove listed permissions from named roles ([#43](https://github.com/jpe-ansible/ansible-youtrack/issues/43)) ([43d33d7](https://github.com/jpe-ansible/ansible-youtrack/commit/43d33d7c9fb61dcda86fd84f9ed85922047fcdfc))
+
 ## [0.8.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.7.2...v0.8.0) (2026-12-14)
 
 
