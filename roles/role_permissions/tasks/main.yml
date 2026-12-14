@@ -1,0 +1,16 @@
+---
+- name: Stop when a role is declared more than once
+  ansible.builtin.assert:
+    that:
+      - >-
+        youtrack_role_permissions_deny | map(attribute='role') | unique | list
+        | length == youtrack_role_permissions_deny | length
+    fail_msg: "Each role may be declared only once in youtrack_role_permissions_deny."
+  when: youtrack_role_permissions_deny | length > 0
+
+- name: Ensure each named role does not hold its listed permissions
+  ansible.builtin.include_tasks: role.yml
+  loop: "{{ youtrack_role_permissions_deny }}"
+  loop_control:
+    loop_var: role_permissions_item
+    label: "{{ role_permissions_item.role }}"

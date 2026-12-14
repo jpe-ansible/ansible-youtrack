@@ -1,0 +1,75 @@
+---
+- name: Find the Hub role by name
+  block:
+    - name: Request Hub roles matching the declared name
+      ansible.builtin.uri:
+        url: >-
+          {{ role_permissions_hub_url }}/roles?query=name:%20{{
+          role_permissions_item.role | urlencode }}&fields=id,name
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: role_permissions_role_response
+  rescue:
+    - name: Stop when the Hub role lookup fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding Hub role {{ role_permissions_item.role }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the Hub role list from the response
+  ansible.builtin.set_fact:
+    role_permissions_role_list: >-
+      {{ role_permissions_role_response.json.roles | default([])
+         if role_permissions_role_response.json is mapping
+         else role_permissions_role_response.json }}
+
+- name: Stop when the Hub role lookup does not return a list
+  ansible.builtin.assert:
+    that:
+      - role_permissions_role_list is sequence
+      - role_permissions_role_list is not string
+      - role_permissions_role_list is not mapping
+    fail_msg: "Finding Hub role {{ role_permissions_item.role }} returned a response that is not a list."
+
+- name: Keep the role with the exact declared name
+  ansible.builtin.set_fact:
+    role_permissions_matching_roles: >-
+      {{ role_permissions_role_list | selectattr('name', 'equalto', role_permissions_item.role) | list }}
+
+- name: Stop unless exactly one Hub role has the declared name
+  ansible.builtin.assert:
+    that:
+      - role_permissions_matching_roles | length == 1
+    fail_msg: >-
+      Expected exactly one Hub role named {{ role_permissions_item.role }}; found
+      {{ role_permissions_matching_roles | length }}.
+
+- name: Read the permissions of the Hub role
+  ansible.builtin.include_tasks: read_permissions.yml
+  vars:
+    role_permissions_paged_url: >-
+      {{ role_permissions_hub_url }}/roles/{{ role_permissions_matching_roles[0].id }}/permissions?fields=id,key,name
+    role_permissions_paged_skip: 0
+    role_permissions_paged_rows: []
+    role_permissions_paged_role: "{{ role_permissions_item.role }}"
+
+- name: Stop when a listed permission is repeated for the role
+  ansible.builtin.assert:
+    that:
+      - role_permissions_item.permissions | unique | list | length == role_permissions_item.permissions | length
+    fail_msg: >-
+      Each permission may be listed only once for Hub role {{ role_permissions_item.role }}.
+  when: role_permissions_item.permissions | length > 0
+
+- name: Remove each listed permission that the role currently holds
+  ansible.builtin.include_tasks: permission.yml
+  loop: "{{ role_permissions_item.permissions }}"
+  loop_control:
+    loop_var: role_permissions_permission
+    label: "{{ role_permissions_permission }}"

@@ -1,0 +1,37 @@
+---
+argument_specs:
+  main:
+    short_description: Remove listed permissions from named YouTrack Hub roles.
+    options:
+      youtrack_url:
+        type: str
+        required: true
+        description: Base URL of the YouTrack server, for example https://youtrack.example.com. No trailing slash.
+      youtrack_api_key:
+        type: str
+        required: true
+        no_log: true
+        description: >-
+          Permanent token of a Hub administrator with permission to update roles. Sent as a bearer token and never
+          logged.
+      youtrack_validate_certs:
+        type: bool
+        required: false
+        default: true
+        description: Verify the server certificate. Set to false only for a test server with a self-signed certificate.
+      youtrack_role_permissions_deny:
+        type: list
+        elements: dict
+        required: false
+        default: []
+        description: Permissions to remove from named roles. Unlisted permissions are left as they are.
+        options:
+          role:
+            type: str
+            required: true
+            description: Exact name of the existing Hub role.
+          permissions:
+            type: list
+            elements: str
+            required: true
+            description: Exact permission keys or names to remove from the role.
