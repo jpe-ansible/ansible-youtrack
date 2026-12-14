@@ -1,0 +1,144 @@
+---
+- name: Case service_users - create a user and add a project role
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for a missing service user and project role
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 0, users: []}
+          - request: {method: POST, urlPath: /hub/api/rest/users}
+            response:
+              status: 201
+              headers: "{{ stub_json }}"
+              jsonBody: {id: user-1, login: svc-example, name: Example Automation}
+          - request: {method: GET, urlPath: /hub/api/rest/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, roles: [{id: role-1, name: Project Viewer}]}
+          - request: {method: GET, urlPath: /hub/api/rest/projects}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, projects: [{id: project-1, key: DEMO, global: false}]}
+          - request: {method: GET, urlPath: /hub/api/rest/users/user-1/projectroles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 0, projectroles: []}
+          - request: {method: POST, urlPath: /hub/api/rest/users/user-1/projectroles}
+            response:
+              status: 201
+              headers: "{{ stub_json }}"
+              jsonBody: {id: assignment-1}
+        service_users_expected_created: [svc-example]
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role
+      ansible.builtin.include_role:
+        name: service_users
+      vars:
+        service_users_declared:
+          - login: svc-example
+            full_name: Example Automation
+            roles:
+              - role: Project Viewer
+                project: DEMO
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the exact create and role assignment requests
+      ansible.builtin.assert:
+        that:
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'POST', 'GET', 'GET', 'GET', 'POST']
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
+            == ['/hub/api/rest/users?query=login:%20svc-example&fields=id,login,name',
+                '/hub/api/rest/users?fields=id,login,name',
+                '/hub/api/rest/roles?query=name:%20Project%20Viewer&fields=id,name&$top=100&$skip=0',
+                '/hub/api/rest/projects?query=key:%20DEMO&fields=id,key,global&$top=100&$skip=0',
+                '/hub/api/rest/users/user-1/projectroles?fields=id,role(id),project(id)&$top=100&$skip=0',
+                '/hub/api/rest/users/user-1/projectroles?fields=id']
+          - >-
+            (stub_journal_response.json.requests | reverse | list)[1].request.body | from_json
+            == {'login': 'svc-example', 'name': 'Example Automation'}
+          - >-
+            (stub_journal_response.json.requests | reverse | list)[5].request.body | from_json
+            == {'role': {'id': 'role-1'}, 'project': {'id': 'project-1'}}
+          - service_users_created == ['svc-example']
+        fail_msg: >-
+          Unexpected requests:
+          {{ stub_journal_response.json.requests | reverse | map(attribute='request.method') | list }}
+          {{ stub_journal_response.json.requests | reverse | map(attribute='request.url') | list }}
+          created={{ service_users_created | default('unset') }}
+
+- name: Case service_users - keep an existing global role assignment
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for an existing service user and global assignment
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                skip: 0
+                top: 100
+                total: 1
+                users:
+                  - {id: user-1, login: svc-example, name: Example Automation}
+          - request: {method: GET, urlPath: /hub/api/rest/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, roles: [{id: role-1, name: Reader}]}
+          - request: {method: GET, urlPath: /hub/api/rest/projects/global}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {id: global-1, key: GLOBAL, global: true}
+          - request: {method: GET, urlPath: /hub/api/rest/users/user-1/projectroles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                skip: 0
+                top: 100
+                total: 1
+                projectroles:
+                  - id: assignment-1
+                    role: {id: role-1, name: Reader}
+                    project: {id: global-1, key: GLOBAL, global: true}
+        service_users_expected_created: []
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role
+      ansible.builtin.include_role:
+        name: service_users
+      vars:
+        service_users_declared:
+          - login: svc-example
+            full_name: Example Automation
+            roles:
+              - role: Reader
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the existing global role assignment is unchanged
+      ansible.builtin.assert:
+        that:
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'GET', 'GET']
+          - stub_writes | length == 0
+          - service_users_created == []
+        fail_msg: "An existing global service user role assignment was changed."

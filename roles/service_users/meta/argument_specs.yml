@@ -1,0 +1,53 @@
+---
+argument_specs:
+  main:
+    short_description: Ensure named Hub service users exist and hold their declared roles.
+    options:
+      youtrack_url:
+        type: str
+        required: true
+        description: Base URL of the YouTrack server, for example https://youtrack.example.com. No trailing slash.
+      youtrack_api_key:
+        type: str
+        required: true
+        no_log: true
+        description: >-
+          Permanent token of a Hub administrator. Sent as a bearer token and never logged.
+      youtrack_validate_certs:
+        type: bool
+        required: false
+        default: true
+        description: Verify the server certificate. Set to false only for a test server with a self-signed certificate.
+      service_users_hub_url:
+        type: str
+        required: false
+        description: Hub REST base URL. Defaults to youtrack_url followed by /hub/api/rest. No trailing slash.
+      service_users_declared:
+        type: list
+        elements: dict
+        required: false
+        default: []
+        description: Hub service users and the roles they must hold.
+        options:
+          login:
+            type: str
+            required: true
+            description: Login of the service user to ensure.
+          full_name:
+            type: str
+            required: true
+            description: Full name to set when creating the service user.
+          roles:
+            type: list
+            elements: dict
+            required: true
+            description: Hub roles to assign globally or in a project.
+            options:
+              role:
+                type: str
+                required: true
+                description: Exact name of an existing Hub role.
+              project:
+                type: str
+                required: false
+                description: Project short name. Omit to assign the role globally.

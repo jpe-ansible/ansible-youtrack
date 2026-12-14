@@ -1,0 +1,62 @@
+---
+- name: Stop when the Hub project role list exceeds the read limit
+  ansible.builtin.fail:
+    msg: >-
+      Hub service user {{ service_users_paged_login }} has more than 10000 project role assignments.
+      The run stopped rather than act on a partial list.
+  when: service_users_paged_skip | int > 10000
+
+- name: Read one page of the service user's project roles
+  block:
+    - name: Request the service user's project role page
+      ansible.builtin.uri:
+        url: "{{ service_users_paged_url }}&$top=100&$skip={{ service_users_paged_skip }}"
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: service_users_paged_response
+  rescue:
+    - name: Stop when the service user's project roles cannot be read
+      ansible.builtin.fail:
+        msg: >-
+          Reading Hub project roles for {{ service_users_paged_login }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the current service user project role page
+  ansible.builtin.set_fact:
+    service_users_paged_current: >-
+      {{ service_users_paged_response.json.projectroles | default([])
+         if service_users_paged_response.json is mapping
+         else service_users_paged_response.json }}
+  no_log: true
+
+- name: Stop when the service user project role response is not a list
+  ansible.builtin.assert:
+    that:
+      - service_users_paged_current is sequence
+      - service_users_paged_current is not string
+      - service_users_paged_current is not mapping
+    fail_msg: "Reading Hub project roles for {{ service_users_paged_login }} returned a response that is not a list."
+
+- name: Keep the complete service user project role list when the page is empty
+  ansible.builtin.set_fact:
+    service_users_paged_result: "{{ service_users_paged_rows }}"
+  when: service_users_paged_current | length == 0
+
+- name: Keep the current page and offset for the next project role page
+  ansible.builtin.set_fact:
+    service_users_paged_next_rows: "{{ service_users_paged_rows + service_users_paged_current }}"
+    service_users_paged_next_skip: "{{ service_users_paged_skip | int + service_users_paged_current | length }}"
+  when: service_users_paged_current | length > 0
+
+- name: Read the next page of the service user's project roles
+  ansible.builtin.include_tasks: read_project_roles.yml
+  when: service_users_paged_current | length > 0
+  vars:
+    service_users_paged_rows: "{{ service_users_paged_next_rows }}"
+    service_users_paged_skip: "{{ service_users_paged_next_skip }}"

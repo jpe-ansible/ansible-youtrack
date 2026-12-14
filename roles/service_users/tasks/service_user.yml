@@ -1,0 +1,129 @@
+---
+- name: Reset the current Hub user ID
+  ansible.builtin.set_fact:
+    service_users_current_user_id: ""
+    service_users_user_query: "login:%20{{ service_users_item.login | urlencode }}"
+
+- name: Find the Hub user by login
+  block:
+    - name: Request the Hub user matching the login
+      ansible.builtin.uri:
+        url: >-
+          {{ service_users_hub_url }}/users?query={{ service_users_user_query }}&fields=id,login,name
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: service_users_user_response
+  rescue:
+    - name: Stop when the Hub user lookup fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding Hub user {{ service_users_item.login }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the Hub user list from the response
+  ansible.builtin.set_fact:
+    service_users_user_list: >-
+      {{ service_users_user_response.json.users | default([])
+         if service_users_user_response.json is mapping
+         else service_users_user_response.json }}
+  no_log: true
+
+- name: Stop when the Hub user lookup does not return a list
+  ansible.builtin.assert:
+    that:
+      - service_users_user_list is sequence
+      - service_users_user_list is not string
+      - service_users_user_list is not mapping
+    fail_msg: "Finding Hub user {{ service_users_item.login }} returned a response that is not a list."
+
+- name: Keep users with the exact declared login
+  ansible.builtin.set_fact:
+    service_users_matching_users: >-
+      {{ service_users_user_list | selectattr('login', 'equalto', service_users_item.login) | list }}
+
+- name: Stop when multiple Hub users have the declared login
+  ansible.builtin.assert:
+    that:
+      - service_users_matching_users | length <= 1
+    fail_msg: >-
+      Expected at most one Hub user with login {{ service_users_item.login }}; found
+      {{ service_users_matching_users | length }}.
+
+- name: Stop when a service user role is declared more than once
+  ansible.builtin.assert:
+    that:
+      - >-
+        service_users_item.roles | map('to_json') | unique | list | length
+        == service_users_item.roles | length
+    fail_msg: >-
+      Each Hub role assignment may be declared only once for service user {{ service_users_item.login }}.
+  when: service_users_item.roles | length > 0
+
+- name: Keep the existing Hub user ID
+  ansible.builtin.set_fact:
+    service_users_current_user_id: "{{ service_users_matching_users[0].id }}"
+  when: service_users_matching_users | length == 1
+
+- name: Report the Hub user check mode would create
+  ansible.builtin.debug:
+    msg: "Would create Hub service user {{ service_users_item.login }}."
+  when:
+    - ansible_check_mode
+    - service_users_matching_users | length == 0
+
+- name: Create the missing Hub service user
+  when:
+    - not ansible_check_mode
+    - service_users_matching_users | length == 0
+  block:
+    - name: Request the new Hub user without password credentials
+      ansible.builtin.uri:
+        url: "{{ service_users_hub_url }}/users?fields=id,login,name"
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        body_format: json
+        body:
+          login: "{{ service_users_item.login }}"
+          name: "{{ service_users_item.full_name }}"
+        status_code: [200, 201]
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      changed_when: true
+      no_log: true
+      register: service_users_created_response
+
+    - name: Stop when Hub does not return the created user ID
+      ansible.builtin.assert:
+        that:
+          - service_users_created_response.json.id is defined
+          - service_users_created_response.json.id | length > 0
+        fail_msg: Hub did not return an ID for the new service user.
+      no_log: true
+
+    - name: Keep the new Hub service user ID and output login
+      ansible.builtin.set_fact:
+        service_users_current_user_id: "{{ service_users_created_response.json.id }}"
+        service_users_created: "{{ service_users_created + [service_users_item.login] }}"
+  rescue:
+    - name: Stop when the Hub service user cannot be created
+      ansible.builtin.fail:
+        msg: >-
+          Creating Hub service user {{ service_users_item.login }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Ensure each declared Hub role is assigned to the service user
+  ansible.builtin.include_tasks: project_role.yml
+  loop: "{{ service_users_item.roles }}"
+  loop_control:
+    loop_var: service_users_role_item
+    label: >-
+      {{ service_users_role_item.role }}
+      {{ 'globally' if service_users_role_item.project is not defined else 'in ' ~ service_users_role_item.project }}
