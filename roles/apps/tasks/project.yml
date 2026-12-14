@@ -5,7 +5,7 @@
       - npx
       - --yes
       - --package
-      - "@jetbrains/youtrack-apps-tools@1.0.3"
+      - "{{ apps_cli_package }}"
       - youtrack-app
       - project
       - apps
@@ -41,7 +41,7 @@
       - npx
       - --yes
       - --package
-      - "@jetbrains/youtrack-apps-tools@1.0.3"
+      - "{{ apps_cli_package }}"
       - youtrack-app
       - app
       - attach
@@ -64,7 +64,7 @@
       - npx
       - --yes
       - --package
-      - "@jetbrains/youtrack-apps-tools@1.0.3"
+      - "{{ apps_cli_package }}"
       - youtrack-app
       - app
       - enable

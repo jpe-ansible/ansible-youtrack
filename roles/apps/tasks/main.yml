@@ -47,7 +47,7 @@
       - npx
       - --yes
       - --package
-      - "@jetbrains/youtrack-apps-tools@1.0.3"
+      - "{{ apps_cli_package }}"
       - youtrack-app
       - app
       - validate
@@ -62,7 +62,7 @@
       - npx
       - --yes
       - --package
-      - "@jetbrains/youtrack-apps-tools@1.0.3"
+      - "{{ apps_cli_package }}"
       - youtrack-app
       - app
       - upload
@@ -82,7 +82,7 @@
       - npx
       - --yes
       - --package
-      - "@jetbrains/youtrack-apps-tools@1.0.3"
+      - "{{ apps_cli_package }}"
       - youtrack-app
       - project
       - list
@@ -133,7 +133,7 @@
       - npx
       - --yes
       - --package
-      - "@jetbrains/youtrack-apps-tools@1.0.3"
+      - "{{ apps_cli_package }}"
       - youtrack-app
       - app
       - settings-set

@@ -10,12 +10,13 @@ Slack settings.
 | `youtrack_apps_url` | str | Yes | None | Base URL of the YouTrack server. |
 | `youtrack_apps_token` | str | Yes | None | YouTrack permanent token. Passed to the CLI through `YOUTRACK_TOKEN`, never an argument. |
 | `youtrack_apps_projects` | list of str | No | `null` | Project short names to configure. Unset reads all projects; an empty list configures none. |
+| `youtrack_apps_cli_package` | str | No | `@jetbrains/youtrack-apps-tools@1.0.3` | npm package and version for the YouTrack apps CLI. |
 | `youtrack_apps_closure_log_channel` | str | Yes | None | Slack channel ID for closure messages. |
 | `youtrack_apps_closure_log_slack_token` | str | Yes | None | Slack bot token stored in the app's secret setting. |
 
 The role renders and validates the app package locally, uploads it, reads the selected projects' attached apps, and
-attaches and enables `closure-log` where needed. It uses the JetBrains CLI package
-`@jetbrains/youtrack-apps-tools@1.0.3` and requires Node.js and npm on the Ansible controller.
+attaches and enables `closure-log` where needed. It uses the CLI package selected by `youtrack_apps_cli_package` and
+requires Node.js and npm on the Ansible controller.
 
 The CLI reads `YOUTRACK_HOST` and `YOUTRACK_TOKEN` from the command environment and maps them into its connection
 configuration ([source][cli-env]). The `settings-set` command accepts a JSON string and parses that argument directly

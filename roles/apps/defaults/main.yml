@@ -1,2 +1,3 @@
 ---
 apps_projects: "{{ youtrack_apps_projects | default(none) }}"
+apps_cli_package: "{{ youtrack_apps_cli_package | default('@jetbrains/youtrack-apps-tools@1.0.3') }}"
