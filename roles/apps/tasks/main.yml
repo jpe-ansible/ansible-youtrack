@@ -67,7 +67,7 @@
       - app
       - upload
       - --directory
-      - "{{ youtrack_apps_package_dir.path }}"
+      - "{{ apps_package_dir.path }}"
   environment:
     YOUTRACK_HOST: "{{ youtrack_apps_url }}"
     YOUTRACK_TOKEN: "{{ youtrack_apps_token }}"
