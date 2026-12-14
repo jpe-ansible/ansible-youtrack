@@ -1,0 +1,250 @@
+---
+- name: Stop when the target role is also declared as its source role
+  ansible.builtin.assert:
+    that:
+      - hub_roles_item.name != hub_roles_item.copy_from
+    fail_msg: >-
+      Hub role {{ hub_roles_item.name }} cannot be both the source and target role. Choose distinct role names so the
+      source role is never modified.
+
+- name: Find the source Hub role by name
+  block:
+    - name: Request source roles matching the declared name
+      ansible.builtin.uri:
+        url: >-
+          {{ hub_roles_hub_url }}/roles?query=name:%20%7B{{ hub_roles_item.copy_from
+          | urlencode }}%7D&fields=id,key,name,permissions(id,key,name)
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: hub_roles_source_response
+  rescue:
+    - name: Stop when the source Hub role lookup fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding source Hub role {{ hub_roles_item.copy_from }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the source role list from the response
+  ansible.builtin.set_fact:
+    hub_roles_source_list: >-
+      {{ hub_roles_source_response.json.roles | default([])
+         if hub_roles_source_response.json is mapping
+         else hub_roles_source_response.json }}
+
+- name: Stop when the source role lookup does not return a list
+  ansible.builtin.assert:
+    that:
+      - hub_roles_source_list is sequence
+      - hub_roles_source_list is not string
+      - hub_roles_source_list is not mapping
+    fail_msg: "Finding source Hub role {{ hub_roles_item.copy_from }} returned a response that is not a list."
+
+- name: Keep the source role with the exact declared name
+  ansible.builtin.set_fact:
+    hub_roles_matching_sources: >-
+      {{ hub_roles_source_list | selectattr('name', 'equalto', hub_roles_item.copy_from) | list }}
+
+- name: Stop unless exactly one source Hub role has the declared name
+  ansible.builtin.assert:
+    that:
+      - hub_roles_matching_sources | length == 1
+    fail_msg: >-
+      Expected exactly one source Hub role named {{ hub_roles_item.copy_from }}; found
+      {{ hub_roles_matching_sources | length }}.
+
+- name: Stop when the source role response does not include its permissions
+  ansible.builtin.assert:
+    that:
+      - hub_roles_matching_sources[0].permissions is defined
+      - hub_roles_matching_sources[0].permissions is sequence
+      - hub_roles_matching_sources[0].permissions is not string
+      - hub_roles_matching_sources[0].permissions is not mapping
+      - >-
+        hub_roles_matching_sources[0].permissions
+        | selectattr('id', 'defined') | list | length
+        == hub_roles_matching_sources[0].permissions | length
+    fail_msg: >-
+      Source Hub role {{ hub_roles_item.copy_from }} did not return a permission list with IDs.
+
+- name: Find the target Hub role by name
+  block:
+    - name: Request target roles matching the declared name
+      ansible.builtin.uri:
+        url: >-
+          {{ hub_roles_hub_url }}/roles?query=name:%20%7B{{ hub_roles_item.name
+          | urlencode }}%7D&fields=id,key,name,permissions(id,key,name)
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: hub_roles_target_response
+  rescue:
+    - name: Stop when the target Hub role lookup fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding target Hub role {{ hub_roles_item.name }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the target role list from the response
+  ansible.builtin.set_fact:
+    hub_roles_target_list: >-
+      {{ hub_roles_target_response.json.roles | default([])
+         if hub_roles_target_response.json is mapping
+         else hub_roles_target_response.json }}
+
+- name: Stop when the target role lookup does not return a list
+  ansible.builtin.assert:
+    that:
+      - hub_roles_target_list is sequence
+      - hub_roles_target_list is not string
+      - hub_roles_target_list is not mapping
+    fail_msg: "Finding target Hub role {{ hub_roles_item.name }} returned a response that is not a list."
+
+- name: Keep the target role with the exact declared name
+  ansible.builtin.set_fact:
+    hub_roles_matching_targets: >-
+      {{ hub_roles_target_list | selectattr('name', 'equalto', hub_roles_item.name) | list }}
+
+- name: Stop when multiple target Hub roles have the declared name
+  ansible.builtin.assert:
+    that:
+      - hub_roles_matching_targets | length <= 1
+    fail_msg: >-
+      Expected at most one target Hub role named {{ hub_roles_item.name }}; found
+      {{ hub_roles_matching_targets | length }}.
+
+- name: Create the target Hub role when it is missing
+  when:
+    - hub_roles_matching_targets | length == 0
+    - not ansible_check_mode
+  block:
+    - name: Create the target Hub role
+      ansible.builtin.uri:
+        url: "{{ hub_roles_hub_url }}/roles?fields=id,key,name,permissions(id,key,name)"
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        body_format: json
+        body:
+          name: "{{ hub_roles_item.name }}"
+          key: "{{ hub_roles_item.name | lower | replace(' ', '-') }}"
+        status_code: [200]
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      changed_when: true
+      no_log: true
+      register: hub_roles_create_response
+  rescue:
+    - name: Stop when the target Hub role cannot be created
+      ansible.builtin.fail:
+        msg: >-
+          Creating target Hub role {{ hub_roles_item.name }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the existing target Hub role
+  ansible.builtin.set_fact:
+    hub_roles_target_role: "{{ hub_roles_matching_targets[0] }}"
+  when: hub_roles_matching_targets | length == 1
+
+- name: Keep the created target Hub role
+  ansible.builtin.set_fact:
+    hub_roles_target_role: "{{ hub_roles_create_response.json }}"
+  when:
+    - hub_roles_matching_targets | length == 0
+    - not ansible_check_mode
+
+- name: Model the missing target Hub role in check mode
+  ansible.builtin.set_fact:
+    hub_roles_target_role:
+      permissions: []
+  when:
+    - hub_roles_matching_targets | length == 0
+    - ansible_check_mode
+
+- name: Stop when the target role response does not include its permissions
+  ansible.builtin.assert:
+    that:
+      - hub_roles_target_role.permissions is defined
+      - hub_roles_target_role.permissions is sequence
+      - hub_roles_target_role.permissions is not string
+      - hub_roles_target_role.permissions is not mapping
+      - >-
+        hub_roles_target_role.permissions
+        | selectattr('id', 'defined') | list | length
+        == hub_roles_target_role.permissions | length
+    fail_msg: "Target Hub role {{ hub_roles_item.name }} did not return a permission list with IDs."
+
+- name: Stop before writing if the source and target resolve to the same Hub role
+  ansible.builtin.assert:
+    that:
+      - >-
+        hub_roles_target_role.id is not defined
+        or hub_roles_target_role.id != hub_roles_matching_sources[0].id
+    fail_msg: >-
+      Source Hub role {{ hub_roles_item.copy_from }} and target Hub role {{ hub_roles_item.name }} resolve to the same
+      role. No permission changes were made.
+
+- name: Keep the permissions desired on the target role
+  ansible.builtin.set_fact:
+    hub_roles_desired_permissions: >-
+      {{ hub_roles_matching_sources[0].permissions
+         | rejectattr('name', 'in', hub_roles_item.deny)
+         | rejectattr('key', 'in', hub_roles_item.deny)
+         | list }}
+    hub_roles_target_permission_ids: "{{ hub_roles_target_role.permissions | map(attribute='id') | list }}"
+
+- name: Find desired permissions missing from the target role
+  ansible.builtin.set_fact:
+    hub_roles_missing_permissions: >-
+      {{ hub_roles_desired_permissions
+         | rejectattr('id', 'in', hub_roles_target_permission_ids)
+         | list }}
+    hub_roles_desired_permission_ids: "{{ hub_roles_desired_permissions | map(attribute='id') | list }}"
+
+- name: Find target permissions that are not desired
+  ansible.builtin.set_fact:
+    hub_roles_extra_permissions: >-
+      {{ hub_roles_target_role.permissions
+         | rejectattr('id', 'in', hub_roles_desired_permission_ids)
+         | list }}
+
+- name: Report the Hub role changes in check mode
+  ansible.builtin.debug:
+    msg: >-
+      Would {{ 'create and synchronize' if hub_roles_matching_targets | length == 0 else 'synchronize' }}
+      target Hub role {{ hub_roles_item.name }}: add {{ hub_roles_missing_permissions | length }} permissions and
+      remove {{ hub_roles_extra_permissions | length }} permissions.
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - >-
+      hub_roles_matching_targets | length == 0
+      or hub_roles_missing_permissions | length > 0
+      or hub_roles_extra_permissions | length > 0
+
+- name: Add desired permissions missing from the target role
+  ansible.builtin.include_tasks: add_permission.yml
+  loop: "{{ hub_roles_missing_permissions }}"
+  loop_control:
+    loop_var: hub_roles_permission
+    label: "{{ hub_roles_permission.name }}"
+  when: not ansible_check_mode
+
+- name: Remove target permissions that are not desired
+  ansible.builtin.include_tasks: remove_permission.yml
+  loop: "{{ hub_roles_extra_permissions }}"
+  loop_control:
+    loop_var: hub_roles_permission
+    label: "{{ hub_roles_permission.name }}"
+  when: not ansible_check_mode

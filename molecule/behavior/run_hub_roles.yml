@@ -1,0 +1,11 @@
+---
+- name: Hub roles role run from a behavior case
+  hosts: localhost
+  gather_facts: false
+  vars:
+    youtrack_url: "{{ lookup('ansible.builtin.env', 'YTC_TEST_URL') }}"
+    youtrack_api_key: "{{ lookup('ansible.builtin.env', 'YTC_TEST_KEY') }}"
+  tasks:
+    - name: Run the hub_roles role
+      ansible.builtin.include_role:
+        name: hub_roles

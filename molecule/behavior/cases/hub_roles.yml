@@ -1,0 +1,316 @@
+---
+- name: Case hub_roles - create a target role with source permissions minus denied permissions
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the source role and missing target mappings
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/roles
+              queryParameters:
+                query: {equalTo: "name: {Agent}"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                roles:
+                  - id: source-role
+                    key: agent
+                    name: Agent
+                    permissions:
+                      - {id: permission-create, key: CreateIssue, name: Create Issue}
+                      - {id: permission-delete, key: DeleteIssue, name: Delete Issue}
+                      - {id: permission-read, key: ReadIssue, name: Read Issue}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/roles
+              queryParameters:
+                query: {equalTo: "name: {Automation Accounts}"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {roles: []}
+          - request: {method: POST, urlPath: /hub/api/rest/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                key: automation-accounts
+                name: Automation Accounts
+                permissions: []
+          - request: {method: POST, urlPath: /hub/api/rest/roles/target-role/permissions}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: {}}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the hub_roles role and retain its result
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_hub_roles.yml"
+          - --extra-vars
+          - >-
+            {{ {'hub_roles': [{'name': 'Automation Accounts', 'copy_from': 'Agent',
+            'deny': ['Delete Issue']}]} | to_json }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      register: hub_roles_create_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the exact target creation and non-denied permission additions
+      ansible.builtin.assert:
+        that:
+          - hub_roles_create_run.rc == 0
+          - hub_roles_create_run.stdout is search('changed=3([^0-9]|$)')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'POST', 'POST', 'POST']
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
+            == ['/hub/api/rest/roles?query=name:%20%7BAgent%7D&fields=id,key,name,permissions(id,key,name)',
+                '/hub/api/rest/roles?query=name:%20%7BAutomation%20Accounts%7D&fields=id,key,name,permissions(id,key,name)',
+                '/hub/api/rest/roles?fields=id,key,name,permissions(id,key,name)',
+                '/hub/api/rest/roles/target-role/permissions',
+                '/hub/api/rest/roles/target-role/permissions']
+          - >-
+            ((stub_journal_response.json.requests | reverse | list)[2].request.body | from_json)
+            == {'name': 'Automation Accounts', 'key': 'automation-accounts'}
+          - >-
+            ((stub_journal_response.json.requests | reverse | list)[3:5]
+             | map(attribute='request.body') | map('from_json') | list)
+            == [{'id': 'permission-create'}, {'id': 'permission-read'}]
+          - stub_writes | map(attribute='request.url') | list
+            == ['/hub/api/rest/roles', '/hub/api/rest/roles/target-role/permissions',
+                '/hub/api/rest/roles/target-role/permissions']
+          - stub_writes | selectattr('request.url', 'search', 'source-role') | list | length == 0
+        fail_msg: >-
+          The create case did not write only the target role with the source permissions minus denied permissions.
+      no_log: true
+
+- name: Case hub_roles - a second run reports no change
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the source and synchronized target role mappings
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/roles
+              queryParameters:
+                query: {equalTo: "name: {Agent}"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                roles:
+                  - id: source-role
+                    key: agent
+                    name: Agent
+                    permissions:
+                      - {id: permission-create, key: CreateIssue, name: Create Issue}
+                      - {id: permission-delete, key: DeleteIssue, name: Delete Issue}
+                      - {id: permission-read, key: ReadIssue, name: Read Issue}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/roles
+              queryParameters:
+                query: {equalTo: "name: {Automation Accounts}"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                roles:
+                  - id: target-role
+                    key: automation-accounts
+                    name: Automation Accounts
+                    permissions:
+                      - {id: permission-create, key: CreateIssue, name: Create Issue}
+                      - {id: permission-read, key: ReadIssue, name: Read Issue}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the hub_roles role a second time
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_hub_roles.yml"
+          - --extra-vars
+          - >-
+            {{ {'hub_roles': [{'name': 'Automation Accounts', 'copy_from': 'Agent',
+            'deny': ['Delete Issue']}]} | to_json }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      register: hub_roles_second_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the second run reports no change and sends no writes
+      ansible.builtin.assert:
+        that:
+          - hub_roles_second_run.rc == 0
+          - hub_roles_second_run.stdout is search('changed=0([^0-9]|$)')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET']
+          - stub_writes | length == 0
+        fail_msg: "An unchanged target Hub role caused a write or reported a change."
+
+- name: Case hub_roles - synchronize an existing target role without changing the source
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load source and target roles with missing and extra permissions
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/roles
+              queryParameters:
+                query: {equalTo: "name: {Agent}"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                roles:
+                  - id: source-role
+                    key: agent
+                    name: Agent
+                    permissions:
+                      - {id: permission-create, key: CreateIssue, name: Create Issue}
+                      - {id: permission-delete, key: DeleteIssue, name: Delete Issue}
+                      - {id: permission-read, key: ReadIssue, name: Read Issue}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/roles
+              queryParameters:
+                query: {equalTo: "name: {Automation Accounts}"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                roles:
+                  - id: target-role
+                    key: automation-accounts
+                    name: Automation Accounts
+                    permissions:
+                      - {id: permission-create, key: CreateIssue, name: Create Issue}
+                      - {id: permission-delete, key: DeleteIssue, name: Delete Issue}
+                      - {id: permission-legacy, key: Legacy, name: Legacy Permission}
+          - request: {method: POST, urlPath: /hub/api/rest/roles/target-role/permissions}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: {}}
+          - request: {method: DELETE, urlPath: /hub/api/rest/roles/target-role/permissions/permission-delete}
+            response: {status: 200}
+          - request: {method: DELETE, urlPath: /hub/api/rest/roles/target-role/permissions/permission-legacy}
+            response: {status: 200}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the hub_roles role
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_hub_roles.yml"
+          - --extra-vars
+          - >-
+            {{ {'hub_roles': [{'name': 'Automation Accounts', 'copy_from': 'Agent',
+            'deny': ['Delete Issue']}]} | to_json }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      register: hub_roles_sync_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert only the target is updated and its permissions match the source minus deny
+      ansible.builtin.assert:
+        that:
+          - hub_roles_sync_run.rc == 0
+          - hub_roles_sync_run.stdout is search('changed=3([^0-9]|$)')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'POST', 'DELETE', 'DELETE']
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
+            == ['/hub/api/rest/roles?query=name:%20%7BAgent%7D&fields=id,key,name,permissions(id,key,name)',
+                '/hub/api/rest/roles?query=name:%20%7BAutomation%20Accounts%7D&fields=id,key,name,permissions(id,key,name)',
+                '/hub/api/rest/roles/target-role/permissions',
+                '/hub/api/rest/roles/target-role/permissions/permission-delete',
+                '/hub/api/rest/roles/target-role/permissions/permission-legacy']
+          - >-
+            ((stub_journal_response.json.requests | reverse | list)[2].request.body | from_json)
+            == {'id': 'permission-read'}
+          - stub_writes | map(attribute='request.url') | list
+            == ['/hub/api/rest/roles/target-role/permissions',
+                '/hub/api/rest/roles/target-role/permissions/permission-delete',
+                '/hub/api/rest/roles/target-role/permissions/permission-legacy']
+          - stub_writes | selectattr('request.url', 'search', 'source-role') | list | length == 0
+        fail_msg: "The synchronization case changed the source role or left undesired target permissions."
+      no_log: true
+
+- name: Case hub_roles - a missing source role fails without writes
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings with no matching source role
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/roles
+              queryParameters:
+                query: {equalTo: "name: {Missing Source}"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {roles: []}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run hub_roles and retain the missing-source failure
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_hub_roles.yml"
+          - --extra-vars
+          - >-
+            {{ {'hub_roles': [{'name': 'Automation Accounts', 'copy_from': 'Missing Source',
+            'deny': ['Delete Issue']}]} | to_json }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      failed_when: false
+      register: hub_roles_missing_source_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the missing source fails before any write request
+      ansible.builtin.assert:
+        that:
+          - hub_roles_missing_source_run.rc != 0
+          - >-
+            (hub_roles_missing_source_run.stdout ~ hub_roles_missing_source_run.stderr)
+            is search('Expected exactly one source Hub role named Missing Source; found 0')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list) == ['GET']
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
+            == ['/hub/api/rest/roles?query=name:%20%7BMissing%20Source%7D&fields=id,key,name,permissions(id,key,name)']
+          - stub_writes | length == 0
+        fail_msg: >-
+          A missing source Hub role did not fail clearly before writing.
+      no_log: true
