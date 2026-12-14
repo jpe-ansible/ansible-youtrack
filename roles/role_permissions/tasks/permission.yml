@@ -1,0 +1,52 @@
+---
+- name: Find the listed permission by exact name or key
+  ansible.builtin.set_fact:
+    role_permissions_matching_permissions: >-
+      {{ ((role_permissions_paged_result
+           | selectattr('name', 'equalto', role_permissions_permission) | list)
+          + (role_permissions_paged_result
+           | selectattr('key', 'equalto', role_permissions_permission) | list))
+         | unique(attribute='id') | list }}
+
+- name: Stop when the listed permission is ambiguous
+  ansible.builtin.assert:
+    that:
+      - role_permissions_matching_permissions | length <= 1
+    fail_msg: >-
+      Hub role {{ role_permissions_item.role }} has multiple permissions matching
+      {{ role_permissions_permission }} by name or key. Use a unique permission key.
+
+- name: Report the permission check mode would remove
+  ansible.builtin.debug:
+    msg: >-
+      Would remove permission {{ role_permissions_permission }} from Hub role {{ role_permissions_item.role }}.
+  changed_when: true
+  when:
+    - ansible_check_mode
+    - role_permissions_matching_permissions | length == 1
+
+- name: Remove the listed permission from the Hub role
+  when:
+    - not ansible_check_mode
+    - role_permissions_matching_permissions | length == 1
+  block:
+    - name: Request removal of the listed permission
+      ansible.builtin.uri:
+        url: >-
+          {{ role_permissions_hub_url }}/roles/{{
+          role_permissions_matching_roles[0].id }}/permissions/{{
+          role_permissions_matching_permissions[0].id }}
+        method: DELETE
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        status_code: [200]
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+      changed_when: true
+      no_log: true
+  rescue:
+    - name: Stop when the permission cannot be removed
+      ansible.builtin.fail:
+        msg: >-
+          Removing permission {{ role_permissions_permission }} from Hub role {{ role_permissions_item.role }}
+          failed with HTTP status {{ ansible_failed_result.status | default('unknown') }}.

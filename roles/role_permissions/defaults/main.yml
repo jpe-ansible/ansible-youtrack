@@ -1,0 +1,3 @@
+---
+role_permissions_hub_url: "{{ youtrack_url }}/hub/api/rest"
+role_permissions_deny: []
