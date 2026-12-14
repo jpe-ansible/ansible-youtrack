@@ -1,0 +1,33 @@
+---
+argument_specs:
+  main:
+    short_description: Install and attach the closure-log app to YouTrack projects.
+    options:
+      youtrack_apps_url:
+        type: str
+        required: true
+        description: Base URL of the YouTrack server.
+      youtrack_apps_token:
+        type: str
+        required: true
+        no_log: true
+        description: YouTrack permanent token passed to the CLI through its environment.
+      youtrack_apps_projects:
+        type: list
+        elements: str
+        required: false
+        default: null
+        description: Optional project short names. When unset, the role lists projects from YouTrack.
+      youtrack_apps_cli_package:
+        type: str
+        required: false
+        description: npm package and version for the YouTrack apps CLI.
+      youtrack_apps_closure_log_channel:
+        type: str
+        required: true
+        description: Slack channel ID that receives closure messages.
+      youtrack_apps_closure_log_slack_token:
+        type: str
+        required: true
+        no_log: true
+        description: Slack bot token stored in the app's secret setting.

@@ -1,0 +1,156 @@
+---
+- name: Assert the YouTrack connection and closure-log settings are set
+  ansible.builtin.assert:
+    that:
+      - youtrack_apps_url | default('') | length > 0
+      - youtrack_apps_token | default('') | length > 0
+      - youtrack_apps_closure_log_channel | default('') | length > 0
+      - youtrack_apps_closure_log_slack_token | default('') | length > 0
+    fail_msg: "The YouTrack connection and closure-log settings must be set."
+  no_log: true
+
+- name: Create a temporary directory for the closure-log app package
+  ansible.builtin.tempfile:
+    state: directory
+    prefix: closure-log-
+  delegate_to: localhost
+  changed_when: false
+  register: apps_package_dir
+
+- name: Render the closure-log app manifest
+  ansible.builtin.template:
+    src: closure-log/manifest.json.j2
+    dest: "{{ apps_package_dir.path }}/manifest.json"
+    mode: "0600"
+  delegate_to: localhost
+  changed_when: false
+
+- name: Render the closure-log app settings schema
+  ansible.builtin.template:
+    src: closure-log/settings.json.j2
+    dest: "{{ apps_package_dir.path }}/settings.json"
+    mode: "0600"
+  delegate_to: localhost
+  changed_when: false
+
+- name: Render the closure-log workflow rule
+  ansible.builtin.template:
+    src: closure-log/closure-log.js.j2
+    dest: "{{ apps_package_dir.path }}/closure-log.js"
+    mode: "0600"
+  delegate_to: localhost
+  changed_when: false
+
+- name: Validate the rendered closure-log app package
+  ansible.builtin.command:
+    argv:
+      - npx
+      - --yes
+      - --package
+      - "{{ apps_cli_package }}"
+      - youtrack-app
+      - app
+      - validate
+      - --directory
+      - "{{ apps_package_dir.path }}"
+  delegate_to: localhost
+  changed_when: false
+
+- name: Upload the validated closure-log app package
+  ansible.builtin.command:
+    argv:
+      - npx
+      - --yes
+      - --package
+      - "{{ apps_cli_package }}"
+      - youtrack-app
+      - app
+      - upload
+      - --directory
+      - "{{ apps_package_dir.path }}"
+  environment:
+    YOUTRACK_HOST: "{{ youtrack_apps_url }}"
+    YOUTRACK_TOKEN: "{{ youtrack_apps_token }}"
+  delegate_to: localhost
+  register: apps_upload_result
+  changed_when: apps_upload_result.rc == 0
+  no_log: true
+
+- name: List YouTrack projects when no project list was supplied
+  ansible.builtin.command:
+    argv:
+      - npx
+      - --yes
+      - --package
+      - "{{ apps_cli_package }}"
+      - youtrack-app
+      - project
+      - list
+      - --json
+      - --limit
+      - "10000"
+  environment:
+    YOUTRACK_HOST: "{{ youtrack_apps_url }}"
+    YOUTRACK_TOKEN: "{{ youtrack_apps_token }}"
+  delegate_to: localhost
+  register: apps_project_result
+  changed_when: false
+  when: apps_projects is none
+  no_log: true
+
+- name: Stop when the project list would be incomplete
+  ansible.builtin.assert:
+    that:
+      - not ((apps_project_result.stdout | from_json).pagination.hasMore | default(false))
+    fail_msg: "The YouTrack project list exceeds the CLI page limit. Supply youtrack_apps_projects explicitly."
+  when: apps_projects is none
+  no_log: true
+
+- name: Keep the project short names to configure
+  ansible.builtin.set_fact:
+    apps_project_names: >-
+      {{ apps_projects
+         if apps_projects is not none
+         else ((apps_project_result.stdout | from_json).items | map(attribute='shortName') | list) }}
+
+- name: Assert the selected projects are a list
+  ansible.builtin.assert:
+    that:
+      - apps_project_names is sequence
+      - apps_project_names is not string
+    fail_msg: "youtrack_apps_projects must be a list of project short names."
+
+- name: Ensure closure-log is attached and enabled for each project
+  ansible.builtin.include_tasks: project.yml
+  loop: "{{ apps_project_names }}"
+  loop_control:
+    loop_var: apps_project
+    label: closure-log project
+
+- name: Set the global closure-log Slack settings
+  ansible.builtin.command:
+    argv:
+      - npx
+      - --yes
+      - --package
+      - "{{ apps_cli_package }}"
+      - youtrack-app
+      - app
+      - settings-set
+      - --app
+      - closure-log
+      - --settings
+      - >-
+        {{
+          {
+            'slack_channel': youtrack_apps_closure_log_channel,
+            'slack_token': youtrack_apps_closure_log_slack_token
+          } | to_json
+        }}
+  environment:
+    YOUTRACK_HOST: "{{ youtrack_apps_url }}"
+    YOUTRACK_TOKEN: "{{ youtrack_apps_token }}"
+  delegate_to: localhost
+  register: apps_settings_result
+  changed_when: apps_settings_result.rc == 0
+  no_log: true
