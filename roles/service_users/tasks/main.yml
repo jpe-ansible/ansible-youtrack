@@ -1,0 +1,20 @@
+---
+- name: Initialize the service user outputs
+  ansible.builtin.set_fact:
+    service_users_created: []
+
+- name: Stop when a service user login is declared more than once
+  ansible.builtin.assert:
+    that:
+      - >-
+        service_users_declared | map(attribute='login') | unique | list
+        | length == service_users_declared | length
+    fail_msg: "Each login may be declared only once in service_users_declared."
+  when: service_users_declared | length > 0
+
+- name: Ensure each declared Hub service user and its roles exist
+  ansible.builtin.include_tasks: service_user.yml
+  loop: "{{ service_users_declared }}"
+  loop_control:
+    loop_var: service_users_item
+    label: "{{ service_users_item.login }}"

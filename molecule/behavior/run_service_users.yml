@@ -1,0 +1,18 @@
+---
+# Run by a case with ansible-playbook. Role inputs are passed as extra variables so failure cases can inspect the stub.
+- name: Service users role run from a behavior case
+  hosts: localhost
+  gather_facts: false
+  vars:
+    youtrack_url: "{{ lookup('ansible.builtin.env', 'YTC_TEST_URL') }}"
+    youtrack_api_key: "{{ lookup('ansible.builtin.env', 'YTC_TEST_KEY') }}"
+  tasks:
+    - name: Run the service_users role
+      ansible.builtin.include_role:
+        name: service_users
+
+    - name: Assert the service user output facts
+      ansible.builtin.assert:
+        that:
+          - service_users_created == service_users_expected_created | default([])
+        fail_msg: "The service_users_created output does not match the created users."

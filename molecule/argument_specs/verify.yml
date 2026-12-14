@@ -9,8 +9,9 @@
       link_types: "{{ argspec_link_types.argument_specs.main.options }}"
       projects: "{{ argspec_projects.argument_specs.main.options }}"
       export: "{{ argspec_export.argument_specs.main.options }}"
-      service_tokens: "{{ argspec_service_tokens.argument_specs.main.options }}"
       hub_roles: "{{ argspec_hub_roles.argument_specs.main.options }}"
+      service_users: "{{ argspec_service_users.argument_specs.main.options }}"
+      service_tokens: "{{ argspec_service_tokens.argument_specs.main.options }}"
     argspec_connection:
       youtrack_url: https://youtrack.example.com
       youtrack_api_key: example-token
@@ -338,6 +339,33 @@
         provided: >-
           {{ argspec_connection | combine({'service_tokens_declared':
             [{'login': 'svc-example', 'name': 'example-automation'}]}) }}
+      - name: service_users accepts a user with global and project roles
+        role: service_users
+        expect: pass
+        provided: >-
+          {{ argspec_connection | combine({'service_users_declared':
+            [{'login': 'svc-example', 'full_name': 'Example Automation',
+              'roles': [{'role': 'Reader'}, {'role': 'Project Viewer', 'project': 'DEMO'}]}]}) }}
+      - name: service_users rejects a user without a full name
+        role: service_users
+        expect: fail
+        error: "full_name found in service_users_declared"
+        provided: >-
+          {{ argspec_connection | combine({'service_users_declared':
+            [{'login': 'svc-example', 'roles': []}]}) }}
+      - name: service_users rejects a role without a name
+        role: service_users
+        expect: fail
+        error: "role found in service_users_declared -> roles"
+        provided: >-
+          {{ argspec_connection | combine({'service_users_declared':
+            [{'login': 'svc-example', 'full_name': 'Example Automation', 'roles': [{}]}]}) }}
+      - name: service_users rejects an entry that is not a mapping
+        role: service_users
+        expect: fail
+        error: "service_users_declared"
+        provided: >-
+          {{ argspec_connection | combine({'service_users_declared': ['svc-example']}) }}
       - name: service_tokens rejects a declaration without a login
         role: service_tokens
         expect: fail
@@ -410,6 +438,11 @@
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../../roles/hub_roles/meta/argument_specs.yml"
         name: argspec_hub_roles
+
+    - name: Load the service_users argument spec
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../roles/service_users/meta/argument_specs.yml"
+        name: argspec_service_users
 
     - name: Check each argument spec case
       ansible.builtin.include_tasks: tasks/check_case.yml
