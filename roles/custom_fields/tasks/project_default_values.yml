@@ -42,12 +42,12 @@
         that:
           - >-
             custom_fields_project_default_values
-            | difference((custom_fields_project_default_response.json.bundle | default({}, true)).values
+            | difference((custom_fields_project_default_response.json.bundle | default({}, true)).get('values', [])
                          | default([], true) | map(attribute='name') | list)
             | length == 0
         fail_msg: >-
           Default value {{ custom_fields_project_default_values
-          | difference((custom_fields_project_default_response.json.bundle | default({}, true)).values
+          | difference((custom_fields_project_default_response.json.bundle | default({}, true)).get('values', [])
                        | default([], true) | map(attribute='name') | list) | join(', ') }} is not in the bundle of
           custom field {{ custom_fields_item.name }} in project {{ custom_fields_project }}.
       when: custom_fields_attachment_target.id is defined
@@ -55,7 +55,7 @@
     - name: Keep the selected project bundle values
       ansible.builtin.set_fact:
         custom_fields_project_default_selected_values: >-
-          {{ (custom_fields_project_default_response.json.bundle | default({}, true)).values
+          {{ (custom_fields_project_default_response.json.bundle | default({}, true)).get('values', [])
              | default([], true) | selectattr('name', 'in', custom_fields_project_default_values) | list }}
       when: custom_fields_attachment_target.id is defined
 
