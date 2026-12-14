@@ -216,7 +216,7 @@
         provided: >-
           {{ argspec_connection | combine({
             'custom_fields_declared': [{'name': 'Type', 'field_type': 'enum[1]', 'bundle': 'Types',
-              'default_values': 'Bug'}]}) }}
+              'default_values': {'name': 'Bug'}}]}) }}
       - name: custom_fields accepts detach_from and detach_with_values
         role: custom_fields
         expect: pass
@@ -231,7 +231,7 @@
         provided: >-
           {{ argspec_connection | combine({
             'custom_fields_declared': [{'name': 'Type', 'field_type': 'enum[1]', 'bundle': 'Types',
-              'detach_from': 'DEMO'}]}) }}
+              'detach_from': {'project': 'DEMO'}}]}) }}
       - name: custom_fields rejects a non-boolean detach_with_values
         role: custom_fields
         expect: fail
