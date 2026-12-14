@@ -1,0 +1,111 @@
+---
+- name: Detach the custom field from one project
+  block:
+    - name: Find the detach project
+      ansible.builtin.set_fact:
+        custom_fields_detach_project_now: >-
+          {{ custom_fields_reads['projects'] | selectattr('shortName', 'equalto', custom_fields_detach_project)
+             | list | first | default({}, true) }}
+
+    - name: Stop when the detach project does not exist
+      ansible.builtin.fail:
+        msg: >-
+          Project {{ custom_fields_detach_project }} named by custom field {{ custom_fields_item.name }} was not found.
+      when: custom_fields_detach_project_now.id is not defined
+
+    - name: Set the attachments of the project to an empty list
+      ansible.builtin.set_fact:
+        custom_fields_detach_attachments: []
+
+    - name: Read every page of the project's attachments
+      when: custom_fields_now.id is defined
+      block:
+        - name: Read the attachments
+          ansible.builtin.include_tasks: read_page.yml
+          vars:
+            custom_fields_paged_url: "{{ youtrack_url }}{{ custom_fields_projects_path }}\
+              /{{ custom_fields_detach_project_now.id }}/customFields?fields=id,field(id,name)"
+            custom_fields_paged_size: "{{ custom_fields_page_size }}"
+            custom_fields_paged_max: "{{ custom_fields_read_limit }}"
+            custom_fields_paged_skip: 0
+            custom_fields_paged_rows: []
+            custom_fields_paged_what: "attachments of project {{ custom_fields_detach_project }}"
+            custom_fields_paged_validate_certs: "{{ custom_fields_validate_certs }}"
+
+        - name: Keep the attachments of the project
+          ansible.builtin.set_fact:
+            custom_fields_detach_attachments: "{{ custom_fields_paged_result }}"
+
+    - name: Clear the field attachment in the project
+      ansible.builtin.set_fact:
+        custom_fields_detach_attachment: {}
+
+    - name: Find the field attachment in the project
+      ansible.builtin.set_fact:
+        custom_fields_detach_attachment: >-
+          {{ custom_fields_detach_attachments | default([])
+             | selectattr('field.id', 'equalto', custom_fields_now.id | default('', true))
+             | list | first | default({}, true) }}
+      when: custom_fields_now.id is defined
+
+    - name: Find issues with a value for the field in the project
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}/api/issues?query=\
+          {{ ('project: ' ~ custom_fields_detach_project ~ ' has: {' ~ custom_fields_item.name ~ '}') | urlencode }}\
+          &fields=id&$top=1"
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ custom_fields_validate_certs }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: custom_fields_detach_issues
+      when: custom_fields_detach_attachment.id is defined
+
+    - name: Stop when issues have values for the field and detaching them was not allowed
+      ansible.builtin.assert:
+        that:
+          - custom_fields_detach_issues.json is sequence
+          - custom_fields_detach_issues.json is not mapping
+          - custom_fields_detach_issues.json | length == 0 or custom_fields_detach_with_values | bool
+        fail_msg: >-
+          Custom field {{ custom_fields_item.name }} in project {{ custom_fields_detach_project }} has issue values.
+          Set detach_with_values: true to confirm those values may be dropped.
+      vars:
+        custom_fields_detach_with_values: "{{ custom_fields_item.detach_with_values | default(false) | bool }}"
+      when: custom_fields_detach_attachment.id is defined
+
+    - name: Report the attachment that check mode would detach
+      ansible.builtin.debug:
+        msg: "Would detach custom field {{ custom_fields_item.name }} from project {{ custom_fields_detach_project }}."
+      changed_when: true
+      when:
+        - custom_fields_detach_attachment.id is defined
+        - ansible_check_mode
+
+    - name: Delete the attachment from the project
+      when: custom_fields_detach_attachment.id is defined
+      block:
+        - name: Request the detachment
+          ansible.builtin.uri:
+            url: "{{ youtrack_url }}{{ custom_fields_projects_path }}\
+              /{{ custom_fields_detach_project_now.id }}/customFields/{{ custom_fields_detach_attachment.id }}"
+            method: DELETE
+            headers:
+              Accept: application/json
+              Authorization: "Bearer {{ youtrack_api_key }}"
+            status_code: [200, 204]
+            validate_certs: "{{ custom_fields_validate_certs }}"
+            return_content: true
+          when: not ansible_check_mode
+          changed_when: true
+          no_log: true
+      rescue:
+        - name: Stop when the custom field cannot be detached
+          ansible.builtin.fail:
+            msg: >-
+              Detaching custom field {{ custom_fields_item.name }} from project {{ custom_fields_detach_project }}
+              failed with HTTP status {{ ansible_failed_result.status | default('unknown') }}. Server response:
+              {{ ansible_failed_result.content | default('none') | truncate(300) }}

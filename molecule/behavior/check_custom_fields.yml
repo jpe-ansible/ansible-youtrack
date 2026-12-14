@@ -15,5 +15,6 @@
           - name: Type
             field_type: enum[1]
             bundle: Types
+            default_values: [Bug]
             projects: [DEMO]
             can_be_empty: false

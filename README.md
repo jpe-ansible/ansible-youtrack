@@ -69,7 +69,7 @@ user) uses a bundle, so the bundle must exist.
 | --- | --- | --- |
 | `jpe_ansible.youtrack.projects` | Projects and their names, leaders, descriptions and archived state. | [README](roles/projects/README.md) |
 | `jpe_ansible.youtrack.bundles` | Enum, state, version, build, owned and user bundles and their values. | [README](roles/bundles/README.md) |
-| `jpe_ansible.youtrack.custom_fields` | Global custom fields and their project attachments. | [README](roles/custom_fields/README.md) |
+| `jpe_ansible.youtrack.custom_fields` | Global fields, project attachments, defaults and explicit detachment. | [README](roles/custom_fields/README.md) |
 | `jpe_ansible.youtrack.link_types` | Issue link types and their labels and flags. | [README](roles/link_types/README.md) |
 | `jpe_ansible.youtrack.service_tokens` | Named Hub permanent tokens for existing YouTrack service users. | [README](roles/service_tokens/README.md) |
 | `jpe_ansible.youtrack.export` | A server's configuration, written to one local JSON file. Changes nothing on the server. | [README](roles/export/README.md) |
@@ -99,7 +99,7 @@ Each role takes the lists shown below. An empty list, the default, changes nothi
 | `bundles_owned` | `bundles` | `[]` | `name`, `values` (each value: `name`, `owner`, `description`, `color_id`) |
 | `bundles_user` | `bundles` | `[]` | `name`, `users`, `groups` |
 | `projects_declared` | `projects` | `[]` | `short_name`, `name`, `leader`, `description`, `archived` |
-| `custom_fields_declared` | `custom_fields` | `[]` | `name`, `field_type`, `bundle`, `projects`, `can_be_empty`, `project_overrides` |
+| `custom_fields_declared` | `custom_fields` | `[]` | See [the role README](roles/custom_fields/README.md) for the entry fields and their defaults. |
 | `link_types_declared` | `link_types` | `[]` | `name`, `source_to_target`, `target_to_source`, `directed`, `aggregation` |
 | `service_tokens_declared` | `service_tokens` | `[]` | `login`, `name` |
 
@@ -127,11 +127,12 @@ messages instead.
 Check mode cannot confirm the default bundle of a custom field whose bundle does not exist yet. The run reports that
 instead of guessing.
 
-### Additive only
+### Declared changes
 
-The configuration roles create and update. They never delete a project, bundle, bundle value, custom field, project
-attachment or link type. They never rename one either. The service tokens role deletes a permanent token only when
-its name is listed in `service_tokens_remint`. An item that the declaration does not name stays as it is.
+The configuration roles create and update. They never delete a project, bundle, bundle value, custom field or link type,
+and they never rename one. The `custom_fields` role detaches a project attachment only when its project is listed in
+`detach_from`; detaching drops the field's stored values in that project. The service tokens role deletes a permanent
+token only when its name is listed in `service_tokens_remint`. An item that the declaration does not name stays as it is.
 
 The service tokens role returns only newly created values in the `service_tokens_minted` fact, and hides that fact
 from task output. The calling play is responsible for storing those values in its secret store. The
@@ -148,6 +149,10 @@ cases:
 - An attachment uses another bundle than the declaration. The role never changes the bundle of an attachment.
 - A custom field names a bundle or project that does not exist.
 - Two project declarations use the same short name, or a declared project leader login does not match exactly one user.
+- A project default value is not in that project's bundle, or `default_values` is declared for a field type without a
+  bundle.
+- A project appears in both `projects` or `project_overrides` and `detach_from`, or issues have field values and
+  `detach_with_values` is not true.
 - A bundle declares the same value name twice.
 - A list has more entries than the read limit of 10000. The run stops rather than act on a partial list.
 - A service user login does not match exactly one Hub user, or more than one token for that user has the declared name.

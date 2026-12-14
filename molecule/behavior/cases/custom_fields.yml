@@ -217,6 +217,7 @@
           - stub_writes | length == 0
           - "'Would create custom field Type of type enum[1].' in check_run.stdout"
           - "'Would attach custom field Type to project DEMO.' in check_run.stdout"
+          - "'Would set default values of custom field Type in project DEMO' in check_run.stdout"
         fail_msg: "Check mode sent writes or did not report the planned changes."
 
 - name: Case custom_fields - a date field that declares it cannot be empty is refused and nothing is written

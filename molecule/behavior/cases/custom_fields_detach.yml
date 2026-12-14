@@ -1,0 +1,326 @@
+---
+- name: Define the common mappings for a declared enum field
+  ansible.builtin.set_fact:
+    custom_fields_detach_common_mappings:
+      - request:
+          method: GET
+          urlPath: /api/admin/customFieldSettings/bundles/enum
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: [{id: "10-1", name: Types}]}
+      - request:
+          method: GET
+          urlPath: /api/admin/customFieldSettings/bundles/enum
+          queryParameters: {"$skip": {equalTo: "1"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+      - request:
+          method: GET
+          urlPath: /api/admin/customFieldSettings/bundles/state
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+      - request:
+          method: GET
+          urlPath: /api/admin/projects
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: [{id: "0-1", shortName: DEMO}]}
+      - request:
+          method: GET
+          urlPath: /api/admin/projects
+          queryParameters: {"$skip": {equalTo: "1"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+      - request:
+          method: GET
+          urlPath: /api/admin/customFieldSettings/customFields
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody: [{id: "58-1", name: Type, fieldType: {id: "enum[1]"}}]
+      - request:
+          method: GET
+          urlPath: /api/admin/customFieldSettings/customFields
+          queryParameters: {"$skip": {equalTo: "1"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+    custom_fields_detach_attached_mapping:
+      - request:
+          method: GET
+          urlPath: /api/admin/projects/0-1/customFields
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody: [{id: "60-1", field: {id: "58-1", name: Type}, bundle: {id: "10-1", name: Types}}]
+      - request:
+          method: GET
+          urlPath: /api/admin/projects/0-1/customFields
+          queryParameters: {"$skip": {equalTo: "1"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+    custom_fields_detach_unattached_mapping:
+      - request:
+          method: GET
+          urlPath: /api/admin/projects/0-1/customFields
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+    custom_fields_detach_no_values_mapping:
+      - request:
+          method: GET
+          urlPath: /api/issues
+          queryParameters:
+            query: {equalTo: "project: DEMO has: {Type}"}
+            fields: {equalTo: id}
+            "$top": {equalTo: "1"}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+    custom_fields_detach_values_mapping:
+      - request:
+          method: GET
+          urlPath: /api/issues
+          queryParameters:
+            query: {equalTo: "project: DEMO has: {Type}"}
+            fields: {equalTo: id}
+            "$top": {equalTo: "1"}
+        response: {status: 200, headers: "{{ stub_json }}", jsonBody: [{id: "DEMO-1"}]}
+    custom_fields_detach_delete_mapping:
+      - request:
+          method: DELETE
+          urlPath: /api/admin/projects/0-1/customFields/60-1
+        response: {status: 204}
+
+- name: Case custom_fields detach - detach an attachment when no issue has a value
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for the attached field and empty issue search
+      ansible.builtin.set_fact:
+        stub_mappings: >-
+          {{ custom_fields_detach_common_mappings + custom_fields_detach_attached_mapping
+             + custom_fields_detach_no_values_mapping + custom_fields_detach_delete_mapping }}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the custom_fields role with one detach project
+      ansible.builtin.include_role:
+        name: custom_fields
+      vars:
+        custom_fields_declared:
+          - name: Type
+            field_type: enum[1]
+            bundle: Types
+            detach_from: [DEMO]
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert that the project field was deleted
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 1
+          - stub_writes[0].request.method == 'DELETE'
+          - stub_writes[0].request.url == '/api/admin/projects/0-1/customFields/60-1'
+        fail_msg: "The detach case did not send exactly one project-field deletion."
+
+- name: Case custom_fields detach - refuse to detach a field that has issue values
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for an issue with a field value
+      ansible.builtin.set_fact:
+        stub_mappings: >-
+          {{ custom_fields_detach_common_mappings + custom_fields_detach_attached_mapping
+             + custom_fields_detach_values_mapping + custom_fields_detach_delete_mapping }}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the custom_fields role, which must refuse the detachment
+      block:
+        - name: Include the custom_fields role
+          ansible.builtin.include_role:
+            name: custom_fields
+          vars:
+            custom_fields_declared:
+              - name: Type
+                field_type: enum[1]
+                bundle: Types
+                detach_from: [DEMO]
+        - name: Fail when the role accepted a destructive detachment
+          ansible.builtin.fail:
+            msg: "The role detached Type while DEMO-1 still has a value."
+      rescue:
+        - name: Confirm the refusal names the field and project
+          ansible.builtin.assert:
+            that:
+              - "'Type' in ansible_failed_result.msg"
+              - "'DEMO' in ansible_failed_result.msg"
+              - "'detach_with_values: true' in ansible_failed_result.msg"
+            fail_msg: "The refusal did not explain the field, project, and required override."
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert no deletion was sent
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+        fail_msg: "The blocked detachment sent a write."
+
+- name: Case custom_fields detach - detach stored values when explicitly allowed
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for an issue with a field value
+      ansible.builtin.set_fact:
+        stub_mappings: >-
+          {{ custom_fields_detach_common_mappings + custom_fields_detach_attached_mapping
+             + custom_fields_detach_values_mapping + custom_fields_detach_delete_mapping }}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the custom_fields role with the destructive override
+      ansible.builtin.include_role:
+        name: custom_fields
+      vars:
+        custom_fields_declared:
+          - name: Type
+            field_type: enum[1]
+            bundle: Types
+            detach_from: [DEMO]
+            detach_with_values: true
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert that explicit permission allowed the project-field deletion
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 1
+          - stub_writes[0].request.method == 'DELETE'
+          - stub_writes[0].request.url == '/api/admin/projects/0-1/customFields/60-1'
+        fail_msg: "The explicit detach_with_values setting did not allow detachment."
+
+- name: Case custom_fields detach - an unattached field in the project is a no-op
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for a project without this field attachment
+      ansible.builtin.set_fact:
+        stub_mappings: "{{ custom_fields_detach_common_mappings + custom_fields_detach_unattached_mapping }}"
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the custom_fields role with one detach project
+      ansible.builtin.include_role:
+        name: custom_fields
+      vars:
+        custom_fields_declared:
+          - name: Type
+            field_type: enum[1]
+            bundle: Types
+            detach_from: [DEMO]
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert no issue query or deletion was sent
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+          - stub_reads | selectattr('request.url', 'match', '^/api/issues') | list | length == 0
+        fail_msg: "An unattached field caused an issue search or a write."
+
+- name: Case custom_fields detach - check mode reports the planned detach without a write
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for an attached field with no issue values
+      ansible.builtin.set_fact:
+        stub_mappings: >-
+          {{ custom_fields_detach_common_mappings + custom_fields_detach_attached_mapping
+             + custom_fields_detach_no_values_mapping }}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the custom_fields role in check mode
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --check
+          - "{{ playbook_dir }}/check_custom_fields_detach.yml"
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      register: check_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the check-mode detach is planned without a write
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+          - "'Would detach custom field Type from project DEMO.' in check_run.stdout"
+        fail_msg: "Check mode did not report the detach or sent a write."
+
+- name: Case custom_fields detach - reject a project declared for both attachment and detachment
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the common read mappings
+      ansible.builtin.set_fact:
+        stub_mappings: "{{ custom_fields_detach_common_mappings }}"
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the custom_fields role, which must refuse the conflicting declaration
+      block:
+        - name: Include the custom_fields role
+          ansible.builtin.include_role:
+            name: custom_fields
+          vars:
+            custom_fields_declared:
+              - name: Type
+                field_type: enum[1]
+                bundle: Types
+                projects: [DEMO]
+                detach_from: [DEMO]
+        - name: Fail when the role accepted the conflicting declaration
+          ansible.builtin.fail:
+            msg: "The role accepted the conflicting declaration."
+      rescue:
+        - name: Confirm the declaration conflict explains both settings
+          ansible.builtin.assert:
+            that:
+              - "'DEMO' in ansible_failed_result.msg"
+              - "'is named in both projects/project_overrides and detach_from' in ansible_failed_result.msg"
+            fail_msg: "The declaration conflict did not name the project and both settings."
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert that the conflicting declaration sent no writes
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+        fail_msg: "The conflicting declaration sent a write."
+
+- name: Case custom_fields detach - reject a project override declared for detachment
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the common read mappings
+      ansible.builtin.set_fact:
+        stub_mappings: "{{ custom_fields_detach_common_mappings }}"
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the custom_fields role, which must refuse the conflicting override
+      block:
+        - name: Include the custom_fields role
+          ansible.builtin.include_role:
+            name: custom_fields
+          vars:
+            custom_fields_declared:
+              - name: Type
+                field_type: enum[1]
+                bundle: Types
+                project_overrides:
+                  - project: DEMO
+                detach_from: [DEMO]
+        - name: Fail when the role accepted the conflicting override
+          ansible.builtin.fail:
+            msg: "The role accepted the conflicting override declaration."
+      rescue:
+        - name: Confirm the declaration conflict explains both settings
+          ansible.builtin.assert:
+            that:
+              - "'DEMO' in ansible_failed_result.msg"
+              - "'is named in both projects/project_overrides and detach_from' in ansible_failed_result.msg"
+            fail_msg: "The project override conflict did not name the project and both settings."
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert that the conflicting override sent no writes
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+        fail_msg: "The conflicting override declaration sent a write."

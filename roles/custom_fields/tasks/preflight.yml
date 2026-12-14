@@ -1,0 +1,28 @@
+---
+- name: Check that only bundle-backed fields declare default values
+  ansible.builtin.assert:
+    that:
+      - >-
+        (custom_fields_item.field_type.split('[')[0] in custom_fields_bundle_types)
+        or (custom_fields_item.default_values is not defined
+        and (custom_fields_item.project_overrides | default([])
+        | selectattr('default_values', 'defined') | list | length == 0))
+    fail_msg: >-
+      Custom field {{ custom_fields_item.name }} has type {{ custom_fields_item.field_type }}, which is not
+      bundle-backed and cannot take default_values. Remove default_values from the field and its project_overrides.
+
+- name: Find projects declared for both attachment and detachment
+  ansible.builtin.set_fact:
+    custom_fields_detach_conflicts: >-
+      {{ (custom_fields_item.detach_from | default([]))
+         | intersect((custom_fields_item.projects | default([]))
+           + (custom_fields_item.project_overrides | default([]) | map(attribute='project') | list)) }}
+
+- name: Reject projects declared for both attachment and detachment
+  ansible.builtin.assert:
+    that:
+      - custom_fields_detach_conflicts | length == 0
+    fail_msg: >-
+      Custom field {{ custom_fields_item.name }} project
+      {{ custom_fields_detach_conflicts | first | default('unknown') }} is named in both
+      projects/project_overrides and detach_from. Remove it from one of those declarations.

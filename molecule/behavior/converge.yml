@@ -13,6 +13,10 @@
       ansible.builtin.include_tasks: cases/bundles.yml
     - name: Run the custom_fields cases
       ansible.builtin.include_tasks: cases/custom_fields.yml
+    - name: Run the custom field default-value cases
+      ansible.builtin.include_tasks: cases/custom_fields_default_values.yml
+    - name: Run the custom field detachment cases
+      ansible.builtin.include_tasks: cases/custom_fields_detach.yml
     - name: Run the link_types cases
       ansible.builtin.include_tasks: cases/link_types.yml
     - name: Run the projects cases
