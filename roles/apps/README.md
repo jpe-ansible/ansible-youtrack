@@ -31,9 +31,8 @@ output.
 
 When an issue becomes resolved, the app posts one line in this format:
 
-```text
-:lock: <ISSUE_URL|ISSUE_ID> summary → State name · by updatedBy login · reason: newest comment or none · <DUP_URL|dup of DUP_ID>
-```
+`:lock: <ISSUE_URL|ISSUE_ID> <summary> → <new State name> · by <updatedBy login> · reason: <newest comment added in this change, or "none"> ·`
+`<DUP_URL|dup of DUP_ID>`
 
 The duplicate segment is omitted when the issue has no outward `duplicates` link. The summary and comment text escape
 `&`, `<`, and `>`; the newest comment added in the resolving change is capped at 200 characters. A Slack failure is

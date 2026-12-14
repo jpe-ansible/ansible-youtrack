@@ -1,2 +1,2 @@
 ---
-youtrack_apps_projects: null
+apps_projects: "{{ youtrack_apps_projects | default(none) }}"

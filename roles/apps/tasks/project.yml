@@ -10,7 +10,7 @@
       - project
       - apps
       - --project
-      - "{{ youtrack_apps_project }}"
+      - "{{ apps_project }}"
       - --json
       - --limit
       - "1000"
@@ -18,21 +18,21 @@
     YOUTRACK_HOST: "{{ youtrack_apps_url }}"
     YOUTRACK_TOKEN: "{{ youtrack_apps_token }}"
   delegate_to: localhost
-  register: youtrack_apps_attached_result
+  register: apps_attached_result
   changed_when: false
   no_log: true
 
 - name: Stop when the project's app list would be incomplete
   ansible.builtin.assert:
     that:
-      - not ((youtrack_apps_attached_result.stdout | from_json).pagination.hasMore | default(false))
+      - not ((apps_attached_result.stdout | from_json).pagination.hasMore | default(false))
     fail_msg: "The project app list exceeds the CLI page limit."
   no_log: true
 
 - name: Find the closure-log app attached to the selected project
   ansible.builtin.set_fact:
-    youtrack_apps_closure_log_usage: >-
-      {{ (youtrack_apps_attached_result.stdout | from_json).items
+    apps_closure_log_usage: >-
+      {{ (apps_attached_result.stdout | from_json).items
          | selectattr('app.name', 'equalto', 'closure-log') | list }}
 
 - name: Attach closure-log when the selected project does not have it
@@ -48,14 +48,14 @@
       - --app
       - closure-log
       - --project
-      - "{{ youtrack_apps_project }}"
+      - "{{ apps_project }}"
   environment:
     YOUTRACK_HOST: "{{ youtrack_apps_url }}"
     YOUTRACK_TOKEN: "{{ youtrack_apps_token }}"
   delegate_to: localhost
-  register: youtrack_apps_attach
-  changed_when: youtrack_apps_attach.rc == 0
-  when: youtrack_apps_closure_log_usage | length == 0
+  register: apps_attach_result
+  changed_when: apps_attach_result.rc == 0
+  when: apps_closure_log_usage | length == 0
   no_log: true
 
 - name: Enable closure-log when the selected project does not have it enabled
@@ -71,14 +71,14 @@
       - --app
       - closure-log
       - --project
-      - "{{ youtrack_apps_project }}"
+      - "{{ apps_project }}"
   environment:
     YOUTRACK_HOST: "{{ youtrack_apps_url }}"
     YOUTRACK_TOKEN: "{{ youtrack_apps_token }}"
   delegate_to: localhost
-  register: youtrack_apps_enable
-  changed_when: youtrack_apps_enable.rc == 0
+  register: apps_enable_result
+  changed_when: apps_enable_result.rc == 0
   when: >-
-    youtrack_apps_closure_log_usage | length == 0
-    or not (youtrack_apps_closure_log_usage[0].enabled | default(false))
+    apps_closure_log_usage | length == 0
+    or not (apps_closure_log_usage[0].enabled | default(false))
   no_log: true
