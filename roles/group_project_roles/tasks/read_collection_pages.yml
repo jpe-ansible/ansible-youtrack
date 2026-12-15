@@ -55,9 +55,16 @@
       {{ group_project_roles_pages_skip | int + group_project_roles_pages_current | length }}
   when: group_project_roles_pages_current | length > 0
 
+- name: Keep the complete list when the YouTrack page is short for {{ group_project_roles_pages_label }}
+  ansible.builtin.set_fact:
+    group_project_roles_pages_result: "{{ group_project_roles_pages_next_rows }}"
+  when:
+    - group_project_roles_pages_current | length > 0
+    - group_project_roles_pages_current | length < 100
+
 - name: Read the next page of YouTrack {{ group_project_roles_pages_label }}
   ansible.builtin.include_tasks: read_collection_pages.yml
-  when: group_project_roles_pages_current | length > 0
+  when: group_project_roles_pages_current | length >= 100
   vars:
     group_project_roles_pages_skip: "{{ group_project_roles_pages_next_skip }}"
     group_project_roles_pages_rows: "{{ group_project_roles_pages_next_rows }}"

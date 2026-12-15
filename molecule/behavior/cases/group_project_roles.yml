@@ -13,7 +13,7 @@
             response:
               status: 200
               headers: "{{ stub_json }}"
-              jsonBody: [{id: group-1, name: All Users}]
+              jsonBody: [{id: group-1, name: All Users, $type: AllUsersGroup}]
           - request:
               method: GET
               urlPath: /api/roles
@@ -24,28 +24,12 @@
               jsonBody: [{id: role-1, name: Project Viewer}]
           - request:
               method: GET
-              urlPath: /api/roles
-              queryParameters: {"$skip": {equalTo: "1"}}
-            response:
-              status: 200
-              headers: "{{ stub_json }}"
-              jsonBody: []
-          - request:
-              method: GET
               urlPath: /api/admin/projects
               queryParameters: {"$skip": {equalTo: "0"}}
             response:
               status: 200
               headers: "{{ stub_json }}"
               jsonBody: [{id: project-1, shortName: DEMO}]
-          - request:
-              method: GET
-              urlPath: /api/admin/projects
-              queryParameters: {"$skip": {equalTo: "1"}}
-            response:
-              status: 200
-              headers: "{{ stub_json }}"
-              jsonBody: []
           - request:
               method: GET
               urlPath: /api/assignedRoles
@@ -79,21 +63,19 @@
         that:
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
-            == ['GET', 'GET', 'GET', 'GET', 'GET', 'GET', 'POST']
+            == ['GET', 'GET', 'GET', 'GET', 'POST']
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
-            == ['/api/groups?query=All%20Users&fields=id,name',
+            == ['/api/groups?query=All%20Users&fields=id,name,$type',
                 '/api/roles?fields=id,name&$top=100&$skip=0',
-                '/api/roles?fields=id,name&$top=100&$skip=1',
                 '/api/admin/projects?fields=id,shortName&$top=100&$skip=0',
-                '/api/admin/projects?fields=id,shortName&$top=100&$skip=1',
                 '/api/assignedRoles?query=scope:%20project-1!&fields=id,role(id,name),holder(id),scope(id)&$top=100&$skip=0',
                 '/api/assignedRoles']
           - >-
-            (stub_journal_response.json.requests | reverse | list)[6].request.body | from_json
+            (stub_journal_response.json.requests | reverse | list)[4].request.body | from_json
             == {'$type': 'AssignedRole',
                 'scope': {'project': {'id': 'project-1'}, '$type': 'ProjectScope'},
-                'holder': {'id': 'group-1', '$type': 'NestedGroup'},
+                'holder': {'id': 'group-1', '$type': 'AllUsersGroup'},
                 'role': {'id': 'role-1'}}
           - stub_writes | length == 1
         fail_msg: >-
@@ -115,7 +97,7 @@
             response:
               status: 200
               headers: "{{ stub_json }}"
-              jsonBody: [{id: group-1, name: All Users}]
+              jsonBody: [{id: group-1, name: All Users, $type: AllUsersGroup}]
           - request:
               method: GET
               urlPath: /api/roles
@@ -126,28 +108,12 @@
               jsonBody: [{id: role-1, name: Project Viewer}]
           - request:
               method: GET
-              urlPath: /api/roles
-              queryParameters: {"$skip": {equalTo: "1"}}
-            response:
-              status: 200
-              headers: "{{ stub_json }}"
-              jsonBody: []
-          - request:
-              method: GET
               urlPath: /api/admin/projects
               queryParameters: {"$skip": {equalTo: "0"}}
             response:
               status: 200
               headers: "{{ stub_json }}"
               jsonBody: [{id: project-1, shortName: DEMO}]
-          - request:
-              method: GET
-              urlPath: /api/admin/projects
-              queryParameters: {"$skip": {equalTo: "1"}}
-            response:
-              status: 200
-              headers: "{{ stub_json }}"
-              jsonBody: []
           - request:
               method: GET
               urlPath: /api/assignedRoles
@@ -162,16 +128,6 @@
                   role: {id: role-1, name: Project Viewer}
                   holder: {id: group-1}
                   scope: {id: scope-1}
-          - request:
-              method: GET
-              urlPath: /api/assignedRoles
-              queryParameters:
-                query: {equalTo: "scope: project-1!"}
-                "$skip": {equalTo: "1"}
-            response:
-              status: 200
-              headers: "{{ stub_json }}"
-              jsonBody: []
       no_log: true
     - name: Load the stub mappings
       ansible.builtin.include_tasks: ../tasks/stub_load.yml
@@ -190,6 +146,6 @@
         that:
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
-            == ['GET', 'GET', 'GET', 'GET', 'GET', 'GET', 'GET']
+            == ['GET', 'GET', 'GET', 'GET']
           - stub_writes | length == 0
         fail_msg: "An existing YouTrack group project role assignment was changed."

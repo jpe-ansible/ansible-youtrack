@@ -4,7 +4,7 @@
     - name: Request YouTrack groups matching the declared name
       ansible.builtin.uri:
         url: >-
-          {{ youtrack_url }}/api/groups?query={{ group_project_roles_item.group | urlencode }}&fields=id,name
+          {{ youtrack_url }}/api/groups?query={{ group_project_roles_item.group | urlencode }}&fields=id,name,$type
         method: GET
         headers:
           Accept: application/json
@@ -152,7 +152,7 @@
             $type: ProjectScope
           holder:
             id: "{{ group_project_roles_matching_groups[0].id }}"
-            $type: NestedGroup
+            $type: "{{ group_project_roles_matching_groups[0]['$type'] }}"
           role:
             id: "{{ group_project_roles_matching_roles[0].id }}"
           $type: AssignedRole
