@@ -29,3 +29,5 @@
       ansible.builtin.include_tasks: cases/hub_roles.yml
     - name: Run the service_users cases
       ansible.builtin.include_tasks: cases/service_users.yml
+    - name: Run the group_project_roles cases
+      ansible.builtin.include_tasks: cases/group_project_roles.yml

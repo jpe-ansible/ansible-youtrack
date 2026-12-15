@@ -1,0 +1,123 @@
+---
+- name: Case group_project_roles - add the missing All Users project role
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for a missing group project role
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/usergroups}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, usergroups: [{id: group-1, name: All Users}]}
+          - request: {method: GET, urlPath: /hub/api/rest/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, roles: [{id: role-1, name: Project Viewer}]}
+          - request: {method: GET, urlPath: /hub/api/rest/projects}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, projects: [{id: project-1, key: DEMO, global: false}]}
+          - request: {method: GET, urlPath: /hub/api/rest/usergroups/group-1/projectroles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 0, projectroles: []}
+          - request: {method: POST, urlPath: /hub/api/rest/usergroups/group-1/projectroles}
+            response:
+              status: 201
+              headers: "{{ stub_json }}"
+              jsonBody: {id: assignment-1}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the group_project_roles role
+      ansible.builtin.include_role:
+        name: group_project_roles
+      vars:
+        group_project_roles_declared:
+          - group: All Users
+            role: Project Viewer
+            project: DEMO
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the exact group assignment requests
+      ansible.builtin.assert:
+        that:
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'GET', 'GET', 'POST']
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
+            == ['/hub/api/rest/usergroups?query=name:%20All%20Users&fields=id,name&$top=100&$skip=0',
+                '/hub/api/rest/roles?query=name:%20Project%20Viewer&fields=id,name&$top=100&$skip=0',
+                '/hub/api/rest/projects?query=key:%20DEMO&fields=id,key,global&$top=100&$skip=0',
+                '/hub/api/rest/usergroups/group-1/projectroles?fields=id,role(id),project(id)&$top=100&$skip=0',
+                '/hub/api/rest/usergroups/group-1/projectroles']
+          - >-
+            (stub_journal_response.json.requests | reverse | list)[4].request.body | from_json
+            == {'role': {'id': 'role-1'}, 'project': {'id': 'project-1'}}
+          - stub_writes | length == 1
+        fail_msg: >-
+          Unexpected requests:
+          {{ stub_journal_response.json.requests | reverse | map(attribute='request.method') | list }}
+          {{ stub_journal_response.json.requests | reverse | map(attribute='request.url') | list }}
+
+- name: Case group_project_roles - keep the existing project assignment
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for the existing group project role
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/usergroups}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, usergroups: [{id: group-1, name: All Users}]}
+          - request: {method: GET, urlPath: /hub/api/rest/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, roles: [{id: role-1, name: Project Viewer}]}
+          - request: {method: GET, urlPath: /hub/api/rest/projects}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, projects: [{id: project-1, key: DEMO, global: false}]}
+          - request: {method: GET, urlPath: /hub/api/rest/usergroups/group-1/projectroles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                skip: 0
+                top: 100
+                total: 1
+                projectroles:
+                  - id: assignment-1
+                    role: {id: role-1, name: Project Viewer}
+                    project: {id: project-1, key: DEMO}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the group_project_roles role
+      ansible.builtin.include_role:
+        name: group_project_roles
+      vars:
+        group_project_roles_declared:
+          - group: All Users
+            role: Project Viewer
+            project: DEMO
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the existing group assignment remains unchanged
+      ansible.builtin.assert:
+        that:
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'GET', 'GET']
+          - stub_writes | length == 0
+        fail_msg: "An existing Hub group project role assignment was changed."
