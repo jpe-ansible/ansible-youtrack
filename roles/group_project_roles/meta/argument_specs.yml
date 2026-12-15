@@ -1,7 +1,7 @@
 ---
 argument_specs:
   main:
-    short_description: Ensure named Hub groups hold their declared project roles.
+    short_description: Ensure named YouTrack groups hold their declared project roles.
     options:
       youtrack_url:
         type: str
@@ -12,31 +12,27 @@ argument_specs:
         required: true
         no_log: true
         description: >-
-          Permanent token of a Hub administrator. Sent as a bearer token and never logged.
+          Permanent token with the YouTrack service scope. Sent as a bearer token and never logged.
       youtrack_validate_certs:
         type: bool
         required: false
         default: true
         description: Verify the server certificate. Set to false only for a test server with a self-signed certificate.
-      group_project_roles_hub_url:
-        type: str
-        required: false
-        description: Hub REST base URL. Defaults to youtrack_url followed by /hub/api/rest. No trailing slash.
       group_project_roles_declared:
         type: list
         elements: dict
         required: false
         default: []
-        description: Hub group, project role and project assignments to ensure.
+        description: YouTrack group, role and project assignments to ensure.
         options:
           group:
             type: str
             required: true
-            description: Exact name of an existing Hub group.
+            description: Exact name of an existing YouTrack group.
           role:
             type: str
             required: true
-            description: Exact name of an existing Hub role.
+            description: Exact name of an existing YouTrack role.
           project:
             type: str
             required: true

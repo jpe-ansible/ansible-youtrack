@@ -1,7 +1,7 @@
 ---
 galaxy_info:
   author: jpe-ansible
-  description: Ensure named Hub groups hold their declared project roles.
+  description: Ensure named YouTrack groups hold their declared project roles.
   company: jpe-ansible
   license: Apache-2.0
   min_ansible_version: "2.17"

@@ -11,8 +11,9 @@
 
 Ansible collection `jpe_ansible.youtrack`. Its roles make a JetBrains YouTrack configuration match a declared
 configuration. They manage projects, enum, state, version, build, owned and user bundles, global custom fields, issue
-link types, Hub roles, service users and their roles, group project roles, and named Hub permanent tokens for service users. One role,
-`export`, reads a server's configuration into a local JSON file and changes nothing on the server.
+link types, Hub roles, service users and their roles, YouTrack group project role assignments, and named Hub permanent
+tokens for service users. One role, `export`, reads a server's configuration into a local JSON file and changes nothing
+on the server.
 
 ## Installation
 
@@ -73,7 +74,7 @@ user) uses a bundle, so the bundle must exist.
 | `jpe_ansible.youtrack.link_types` | Issue link types and their labels and flags. | [README](roles/link_types/README.md) |
 | `jpe_ansible.youtrack.hub_roles` | Dedicated Hub roles copied from source roles with denied permissions. | [README](roles/hub_roles/README.md) |
 | `jpe_ansible.youtrack.service_users` | Named Hub service users and their global or project roles. | [README](roles/service_users/README.md) |
-| `jpe_ansible.youtrack.group_project_roles` | Project-scoped Hub roles for named user groups. | [README](roles/group_project_roles/README.md) |
+| `jpe_ansible.youtrack.group_project_roles` | Project-scoped YouTrack roles for named YouTrack groups. | [README](roles/group_project_roles/README.md) |
 | `jpe_ansible.youtrack.service_tokens` | Named Hub permanent tokens for existing YouTrack service users. | [README](roles/service_tokens/README.md) |
 | `jpe_ansible.youtrack.export` | A server's configuration, written to one local JSON file. Changes nothing on the server. | [README](roles/export/README.md) |
 
@@ -110,8 +111,7 @@ Each role takes the lists shown below. An empty list, the default, changes nothi
 | `service_tokens_declared` | `service_tokens` | `[]` | `login`, `name` |
 
 The entry fields, their types and their defaults are in each role's README. The Hub roles role also accepts
-`hub_roles_hub_url`; the group project roles role accepts `group_project_roles_hub_url`; the service tokens role
-accepts `service_tokens_hub_url`, `service_tokens_hub_service_id`, and
+`hub_roles_hub_url`; the service tokens role accepts `service_tokens_hub_url`, `service_tokens_hub_service_id`, and
 `service_tokens_remint`; see their READMEs.
 
 ## Behavior

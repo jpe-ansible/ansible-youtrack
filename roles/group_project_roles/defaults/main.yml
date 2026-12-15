@@ -1,3 +1,2 @@
 ---
-group_project_roles_hub_url: "{{ youtrack_url }}/hub/api/rest"
 group_project_roles_declared: []

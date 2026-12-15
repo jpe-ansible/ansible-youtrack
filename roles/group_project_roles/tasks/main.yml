@@ -1,5 +1,5 @@
 ---
-- name: Ensure each declared Hub group holds its project role
+- name: Ensure each declared YouTrack group holds its project role
   ansible.builtin.include_tasks: project_role.yml
   loop: "{{ group_project_roles_declared }}"
   loop_control:
