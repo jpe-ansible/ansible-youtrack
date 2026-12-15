@@ -1,0 +1,9 @@
+---
+- name: Ensure each declared Hub group holds its project role
+  ansible.builtin.include_tasks: project_role.yml
+  loop: "{{ group_project_roles_declared }}"
+  loop_control:
+    loop_var: group_project_roles_item
+    label: >-
+      {{ group_project_roles_item.group }}: {{ group_project_roles_item.role }} on
+      {{ group_project_roles_item.project }}

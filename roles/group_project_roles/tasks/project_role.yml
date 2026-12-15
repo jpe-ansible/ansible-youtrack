@@ -1,0 +1,219 @@
+---
+- name: Keep the Hub group, role and project queries
+  ansible.builtin.set_fact:
+    group_project_roles_group_query: "name:%20{{ group_project_roles_item.group | urlencode }}"
+    group_project_roles_role_query: "name:%20{{ group_project_roles_item.role | urlencode }}"
+    group_project_roles_project_query: "key:%20{{ group_project_roles_item.project | urlencode }}"
+
+- name: Find the Hub group by name
+  block:
+    - name: Request Hub groups matching the declared name
+      ansible.builtin.uri:
+        url: >-
+          {{ group_project_roles_hub_url }}/usergroups?query={{ group_project_roles_group_query
+          }}&fields=id,name&$top=100&$skip=0
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: group_project_roles_group_response
+  rescue:
+    - name: Stop when the Hub group lookup fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding Hub group {{ group_project_roles_item.group }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the Hub group list from the response
+  ansible.builtin.set_fact:
+    group_project_roles_group_list: >-
+      {{ group_project_roles_group_response.json.usergroups | default([])
+         if group_project_roles_group_response.json is mapping
+         else group_project_roles_group_response.json }}
+  no_log: true
+
+- name: Stop when the Hub group lookup does not return a list
+  ansible.builtin.assert:
+    that:
+      - group_project_roles_group_list is sequence
+      - group_project_roles_group_list is not string
+      - group_project_roles_group_list is not mapping
+    fail_msg: "Finding Hub group {{ group_project_roles_item.group }} returned a response that is not a list."
+
+- name: Keep Hub groups with the exact declared name
+  ansible.builtin.set_fact:
+    group_project_roles_matching_groups: >-
+      {{ group_project_roles_group_list | selectattr('name', 'equalto', group_project_roles_item.group) | list }}
+
+- name: Stop unless exactly one Hub group has the declared name
+  ansible.builtin.assert:
+    that:
+      - group_project_roles_matching_groups | length == 1
+    fail_msg: >-
+      Expected exactly one Hub group named {{ group_project_roles_item.group }}; found
+      {{ group_project_roles_matching_groups | length }}.
+
+- name: Find the Hub role by name
+  block:
+    - name: Request Hub roles matching the declared name
+      ansible.builtin.uri:
+        url: >-
+          {{ group_project_roles_hub_url }}/roles?query={{ group_project_roles_role_query
+          }}&fields=id,name&$top=100&$skip=0
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: group_project_roles_role_response
+  rescue:
+    - name: Stop when the Hub role lookup fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding Hub role {{ group_project_roles_item.role }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the Hub role list from the response
+  ansible.builtin.set_fact:
+    group_project_roles_role_list: >-
+      {{ group_project_roles_role_response.json.roles | default([])
+         if group_project_roles_role_response.json is mapping
+         else group_project_roles_role_response.json }}
+  no_log: true
+
+- name: Stop when the Hub role lookup does not return a list
+  ansible.builtin.assert:
+    that:
+      - group_project_roles_role_list is sequence
+      - group_project_roles_role_list is not string
+      - group_project_roles_role_list is not mapping
+    fail_msg: "Finding Hub role {{ group_project_roles_item.role }} returned a response that is not a list."
+
+- name: Keep Hub roles with the exact declared name
+  ansible.builtin.set_fact:
+    group_project_roles_matching_roles: >-
+      {{ group_project_roles_role_list | selectattr('name', 'equalto', group_project_roles_item.role) | list }}
+
+- name: Stop unless exactly one Hub role has the declared name
+  ansible.builtin.assert:
+    that:
+      - group_project_roles_matching_roles | length == 1
+    fail_msg: >-
+      Expected exactly one Hub role named {{ group_project_roles_item.role }}; found
+      {{ group_project_roles_matching_roles | length }}.
+
+- name: Find the Hub project by short name
+  block:
+    - name: Request Hub projects matching the declared short name
+      ansible.builtin.uri:
+        url: >-
+          {{ group_project_roles_hub_url }}/projects?query={{ group_project_roles_project_query
+          }}&fields=id,key,global&$top=100&$skip=0
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: group_project_roles_project_response
+  rescue:
+    - name: Stop when the Hub project lookup fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding Hub project {{ group_project_roles_item.project }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the Hub project list from the response
+  ansible.builtin.set_fact:
+    group_project_roles_project_list: >-
+      {{ group_project_roles_project_response.json.projects | default([])
+         if group_project_roles_project_response.json is mapping
+         else group_project_roles_project_response.json }}
+  no_log: true
+
+- name: Stop when the Hub project lookup does not return a list
+  ansible.builtin.assert:
+    that:
+      - group_project_roles_project_list is sequence
+      - group_project_roles_project_list is not string
+      - group_project_roles_project_list is not mapping
+    fail_msg: "Finding Hub project {{ group_project_roles_item.project }} returned a response that is not a list."
+
+- name: Keep Hub projects with the exact declared short name
+  ansible.builtin.set_fact:
+    group_project_roles_matching_projects: >-
+      {{ group_project_roles_project_list | selectattr('key', 'equalto', group_project_roles_item.project) | list }}
+
+- name: Stop unless exactly one Hub project matches the declared short name
+  ansible.builtin.assert:
+    that:
+      - group_project_roles_matching_projects | length == 1
+    fail_msg: >-
+      Expected exactly one Hub project for {{ group_project_roles_item.project }}; found
+      {{ group_project_roles_matching_projects | length }}.
+
+- name: Read the Hub group's project roles
+  ansible.builtin.include_tasks: read_project_roles.yml
+  vars:
+    group_project_roles_paged_url: >-
+      {{ group_project_roles_hub_url }}/usergroups/{{ group_project_roles_matching_groups[0].id }}/projectroles
+    group_project_roles_paged_skip: 0
+    group_project_roles_paged_rows: []
+    group_project_roles_paged_group: "{{ group_project_roles_item.group }}"
+
+- name: Keep a matching Hub group role assignment
+  ansible.builtin.set_fact:
+    group_project_roles_matching_assignments: >-
+      {{ group_project_roles_paged_result | default([])
+         | selectattr('role.id', 'equalto', group_project_roles_matching_roles[0].id)
+         | selectattr('project.id', 'equalto', group_project_roles_matching_projects[0].id) | list }}
+
+- name: Report the missing Hub group role assignment check mode would add
+  ansible.builtin.debug:
+    msg: >-
+      Would assign Hub role {{ group_project_roles_item.role }} to Hub group
+      {{ group_project_roles_item.group }} in project {{ group_project_roles_item.project }}.
+  when:
+    - ansible_check_mode
+    - group_project_roles_matching_assignments | length == 0
+
+- name: Add the missing Hub group role assignment
+  when:
+    - not ansible_check_mode
+    - group_project_roles_matching_assignments | length == 0
+  block:
+    - name: Request the new Hub group project role assignment
+      ansible.builtin.uri:
+        url: >-
+          {{ group_project_roles_hub_url }}/usergroups/{{ group_project_roles_matching_groups[0].id }}/projectroles
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        body_format: json
+        body:
+          role:
+            id: "{{ group_project_roles_matching_roles[0].id }}"
+          project:
+            id: "{{ group_project_roles_matching_projects[0].id }}"
+        status_code: [200, 201]
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      changed_when: true
+      no_log: true
+  rescue:
+    - name: Stop when the Hub group role assignment cannot be added
+      ansible.builtin.fail:
+        msg: >-
+          Assigning Hub role {{ group_project_roles_item.role }} to Hub group
+          {{ group_project_roles_item.group }} in project {{ group_project_roles_item.project }} failed with HTTP
+          status {{ ansible_failed_result.status | default('unknown') }}.

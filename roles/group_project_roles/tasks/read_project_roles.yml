@@ -1,0 +1,66 @@
+---
+- name: Stop when the Hub group project role list exceeds the read limit
+  ansible.builtin.fail:
+    msg: >-
+      Hub group {{ group_project_roles_paged_group }} has more than 10000 project role assignments.
+      The run stopped rather than act on a partial list.
+  when: group_project_roles_paged_skip | int > 10000
+
+- name: Read one page of the Hub group's project roles
+  block:
+    - name: Request the Hub group project role page
+      ansible.builtin.uri:
+        url: >-
+          {{ group_project_roles_paged_url ~ '?fields=id,role(id),project(id)&$top=100&$skip='
+          ~ group_project_roles_paged_skip }}
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: group_project_roles_paged_response
+  rescue:
+    - name: Stop when the Hub group's project roles cannot be read
+      ansible.builtin.fail:
+        msg: >-
+          Reading Hub project roles for {{ group_project_roles_paged_group }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the current Hub group project role page
+  ansible.builtin.set_fact:
+    group_project_roles_paged_current: >-
+      {{ group_project_roles_paged_response.json.projectroles | default([])
+         if group_project_roles_paged_response.json is mapping
+         else group_project_roles_paged_response.json }}
+  no_log: true
+
+- name: Stop when the Hub group project role response is not a list
+  ansible.builtin.assert:
+    that:
+      - group_project_roles_paged_current is sequence
+      - group_project_roles_paged_current is not string
+      - group_project_roles_paged_current is not mapping
+    fail_msg: >-
+      Reading Hub project roles for {{ group_project_roles_paged_group }} returned a response that is not a list.
+
+- name: Keep the complete Hub group project role list when the page is empty
+  ansible.builtin.set_fact:
+    group_project_roles_paged_result: "{{ group_project_roles_paged_rows }}"
+  when: group_project_roles_paged_current | length == 0
+
+- name: Keep the current page and offset for the next group project role page
+  ansible.builtin.set_fact:
+    group_project_roles_paged_next_rows: "{{ group_project_roles_paged_rows + group_project_roles_paged_current }}"
+    group_project_roles_paged_next_skip: >-
+      {{ group_project_roles_paged_skip | int + group_project_roles_paged_current | length }}
+  when: group_project_roles_paged_current | length > 0
+
+- name: Read the next page of the Hub group's project roles
+  ansible.builtin.include_tasks: read_project_roles.yml
+  when: group_project_roles_paged_current | length > 0
+  vars:
+    group_project_roles_paged_rows: "{{ group_project_roles_paged_next_rows }}"
+    group_project_roles_paged_skip: "{{ group_project_roles_paged_next_skip }}"
