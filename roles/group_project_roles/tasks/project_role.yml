@@ -1,0 +1,170 @@
+---
+- name: Find the YouTrack group by name
+  block:
+    - name: Request YouTrack groups matching the declared name
+      ansible.builtin.uri:
+        url: >-
+          {{ youtrack_url }}/api/groups?query={{ group_project_roles_item.group | urlencode }}&fields=id,name,$type
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: group_project_roles_group_lookup_response
+  rescue:
+    - name: Stop when the YouTrack group lookup fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding YouTrack group {{ group_project_roles_item.group }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the YouTrack group list from the response
+  ansible.builtin.set_fact:
+    group_project_roles_group_list: "{{ group_project_roles_group_lookup_response.json }}"
+  no_log: true
+
+- name: Stop when the YouTrack group lookup does not return a list
+  ansible.builtin.assert:
+    that:
+      - group_project_roles_group_list is sequence
+      - group_project_roles_group_list is not string
+      - group_project_roles_group_list is not mapping
+    fail_msg: >-
+      Finding YouTrack group {{ group_project_roles_item.group }} returned a response that is not a list.
+
+- name: Keep YouTrack groups with the exact declared name
+  ansible.builtin.set_fact:
+    group_project_roles_matching_groups: >-
+      {{ group_project_roles_group_list | selectattr('name', 'equalto', group_project_roles_item.group) | list }}
+
+- name: Stop unless exactly one YouTrack group has the declared name
+  ansible.builtin.assert:
+    that:
+      - group_project_roles_matching_groups | length == 1
+    fail_msg: >-
+      Expected exactly one YouTrack group named {{ group_project_roles_item.group }}; found
+      {{ group_project_roles_matching_groups | length }}.
+
+- name: Read YouTrack roles
+  ansible.builtin.include_tasks: read_collection_pages.yml
+  vars:
+    group_project_roles_pages_url: "{{ youtrack_url }}/api/roles?fields=id,name"
+    group_project_roles_pages_label: roles
+    group_project_roles_pages_skip: 0
+    group_project_roles_pages_rows: []
+
+- name: Keep the complete YouTrack role list
+  ansible.builtin.set_fact:
+    group_project_roles_role_list: "{{ group_project_roles_pages_result }}"
+  no_log: true
+
+- name: Keep YouTrack roles with the exact declared name
+  ansible.builtin.set_fact:
+    group_project_roles_matching_roles: >-
+      {{ group_project_roles_role_list | selectattr('name', 'equalto', group_project_roles_item.role) | list }}
+
+- name: Stop unless exactly one YouTrack role has the declared name
+  ansible.builtin.assert:
+    that:
+      - group_project_roles_matching_roles | length == 1
+    fail_msg: >-
+      Expected exactly one YouTrack role named {{ group_project_roles_item.role }}; found
+      {{ group_project_roles_matching_roles | length }}.
+
+- name: Read YouTrack projects
+  ansible.builtin.include_tasks: read_collection_pages.yml
+  vars:
+    group_project_roles_pages_url: "{{ youtrack_url }}/api/admin/projects?fields=id,shortName"
+    group_project_roles_pages_label: projects
+    group_project_roles_pages_skip: 0
+    group_project_roles_pages_rows: []
+
+- name: Keep the complete YouTrack project list
+  ansible.builtin.set_fact:
+    group_project_roles_project_list: "{{ group_project_roles_pages_result }}"
+  no_log: true
+
+- name: Keep YouTrack projects with the exact declared short name
+  ansible.builtin.set_fact:
+    group_project_roles_matching_projects: >-
+      {{ group_project_roles_project_list
+         | selectattr('shortName', 'equalto', group_project_roles_item.project) | list }}
+
+- name: Stop unless exactly one YouTrack project has the declared short name
+  ansible.builtin.assert:
+    that:
+      - group_project_roles_matching_projects | length == 1
+    fail_msg: >-
+      Expected exactly one YouTrack project with short name {{ group_project_roles_item.project }}; found
+      {{ group_project_roles_matching_projects | length }}.
+
+- name: Read YouTrack role assignments at the exact project scope
+  ansible.builtin.include_tasks: read_collection_pages.yml
+  vars:
+    group_project_roles_pages_url: >-
+      {{ youtrack_url ~ '/api/assignedRoles?query=scope:%20'
+         ~ group_project_roles_matching_projects[0].id ~ '!&fields=id,role(id,name),holder(id),scope(id)' }}
+    group_project_roles_pages_label: assignments for project {{ group_project_roles_item.project }}
+    group_project_roles_pages_skip: 0
+    group_project_roles_pages_rows: []
+
+- name: Keep the assignments at the exact project scope
+  ansible.builtin.set_fact:
+    group_project_roles_assignment_list: "{{ group_project_roles_pages_result }}"
+  no_log: true
+
+- name: Keep the matching YouTrack group role assignment
+  ansible.builtin.set_fact:
+    group_project_roles_matching_assignments: >-
+      {{ group_project_roles_assignment_list
+         | selectattr('holder.id', 'equalto', group_project_roles_matching_groups[0].id)
+         | selectattr('role.id', 'equalto', group_project_roles_matching_roles[0].id) | list }}
+
+- name: Report the missing group role assignment check mode would add
+  ansible.builtin.debug:
+    msg: >-
+      Would assign YouTrack role {{ group_project_roles_item.role }} to group
+      {{ group_project_roles_item.group }} in project {{ group_project_roles_item.project }}.
+  when:
+    - ansible_check_mode
+    - group_project_roles_matching_assignments | length == 0
+
+- name: Add the missing YouTrack group role assignment
+  when:
+    - not ansible_check_mode
+    - group_project_roles_matching_assignments | length == 0
+  block:
+    - name: Request the new YouTrack group role assignment
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}/api/assignedRoles"
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        body_format: json
+        body:
+          scope:
+            project:
+              id: "{{ group_project_roles_matching_projects[0].id }}"
+            $type: ProjectScope
+          holder:
+            id: "{{ group_project_roles_matching_groups[0].id }}"
+            $type: "{{ group_project_roles_matching_groups[0]['$type'] }}"
+          role:
+            id: "{{ group_project_roles_matching_roles[0].id }}"
+          $type: AssignedRole
+        status_code: [200, 201]
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      changed_when: true
+      no_log: true
+  rescue:
+    - name: Stop when the YouTrack group role assignment cannot be added
+      ansible.builtin.fail:
+        msg: >-
+          Assigning YouTrack role {{ group_project_roles_item.role }} to group
+          {{ group_project_roles_item.group }} in project {{ group_project_roles_item.project }} failed with HTTP
+          status {{ ansible_failed_result.status | default('unknown') }}.
