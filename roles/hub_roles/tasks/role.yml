@@ -120,13 +120,12 @@
     hub_roles_target_role: "{{ {'permissions': []} | combine(hub_roles_target_response.json) }}"
   when: hub_roles_matching_targets | length == 1
 
-- name: Model the missing target YouTrack role in check mode
+- name: Model the missing target YouTrack role
   ansible.builtin.set_fact:
     hub_roles_target_role:
       permissions: []
   when:
     - hub_roles_matching_targets | length == 0
-    - ansible_check_mode
 
 - name: Stop when the target role response does not include its permissions
   ansible.builtin.assert:
