@@ -90,7 +90,7 @@
             (stub_journal_response.json.requests | reverse | list)[1].request.body | from_json
             == {'login': 'svc-example', 'name': 'Example Automation'}
           - >-
-            (stub_journal_response.json.requests | reverse | list)[5].request.body | from_json
+            (stub_journal_response.json.requests | reverse | list)[6].request.body | from_json
             == {'$type': 'AssignedRole',
                 'scope': {'project': {'id': 'project-1'}, '$type': 'ProjectScope'},
                 'holder': {'id': 'youtrack-user-1', '$type': 'User'},
