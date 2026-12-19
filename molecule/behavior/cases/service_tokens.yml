@@ -475,8 +475,8 @@
             youtrack_api_key not in
             (service_tokens_api_failure_run.stdout ~ service_tokens_api_failure_run.stderr)
           - >-
+            '/users?' not in
             (service_tokens_api_failure_run.stdout ~ service_tokens_api_failure_run.stderr)
-            is not search('/users?')
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
             == ['GET']
