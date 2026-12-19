@@ -16,11 +16,22 @@ exports.rule = entities.Issue.onChange({
     try {
       const issue = ctx.issue;
       let newestComment = null;
-      issue.comments.added.forEach((comment) => {
+      const keepNewest = (comment) => {
         if (!newestComment || comment.created >= newestComment.created) {
           newestComment = comment;
         }
-      });
+      };
+      issue.comments.added.forEach(keepNewest);
+      // A caller often comments in one request and changes the state in the next,
+      // so the closer's own comment from the last ten minutes also counts as the reason.
+      if (!newestComment) {
+        const since = Date.now() - 10 * 60 * 1000;
+        issue.comments.forEach((comment) => {
+          if (comment.created >= since && comment.author && comment.author.login === ctx.currentUser.login) {
+            keepNewest(comment);
+          }
+        });
+      }
 
       const reason = newestComment
         ? escapeSlackText(String(newestComment.text || '').replace(/[\r\n\t\u2028\u2029]+/g, ' ').slice(0, 200))
@@ -30,9 +41,9 @@ exports.rule = entities.Issue.onChange({
         ? duplicateIssues.first()
         : null;
       const duplicateText = duplicate
-        ? ` · <${duplicate.url}|dup of ${duplicate.idReadable}>`
+        ? ` · <${duplicate.url}|dup of ${duplicate.id}>`
         : '';
-      const message = `:lock: <${issue.url}|${issue.idReadable}> ${escapeSlackText(issue.summary)} → ${issue.fields.State.name} · by ${ctx.currentUser.login} · reason: ${reason}${duplicateText}`;
+      const message = `:lock: <${issue.url}|${issue.id}> ${escapeSlackText(issue.summary)} → ${issue.fields.State.name} · by ${ctx.currentUser.login} · reason: ${reason}${duplicateText}`;
 
       const connection = new http.Connection('https://slack.com/api');
       connection.bearerAuth(ctx.settings.slack_token);
