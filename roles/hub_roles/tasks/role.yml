@@ -42,7 +42,7 @@
     - name: Request the source role and its permissions
       ansible.builtin.uri:
         url: >-
-          {{ hub_roles_hub_url }}/roles/{{ hub_roles_matching_sources[0].id }}?fields=id,name,permissions(id,name)
+          {{ hub_roles_hub_url }}/roles/{{ hub_roles_matching_sources[0].id }}?fields=id,name,permissions(id,key,name)
         method: GET
         headers:
           Accept: application/json
@@ -98,7 +98,7 @@
     - name: Request the target role and its permissions
       ansible.builtin.uri:
         url: >-
-          {{ hub_roles_hub_url }}/roles/{{ hub_roles_matching_targets[0].id }}?fields=id,name,permissions(id,name)
+          {{ hub_roles_hub_url }}/roles/{{ hub_roles_matching_targets[0].id }}?fields=id,name,permissions(id,key,name)
         method: GET
         headers:
           Accept: application/json
@@ -156,6 +156,7 @@
   ansible.builtin.set_fact:
     hub_roles_desired_permissions: >-
       {{ hub_roles_source_role.permissions
+         | rejectattr('key', 'in', hub_roles_item.deny)
          | rejectattr('name', 'in', hub_roles_item.deny)
          | rejectattr('id', 'in', hub_roles_item.deny)
          | list }}

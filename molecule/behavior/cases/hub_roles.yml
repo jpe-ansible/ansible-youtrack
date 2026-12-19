@@ -22,22 +22,22 @@
                 id: source-role
                 name: Contributor
                 permissions:
-                  - {id: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
-                  - {id: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
-                  - {id: JetBrains.YouTrack.UPDATE_ISSUE, name: Update Issue}
-                  - {id: JetBrains.YouTrack.CREATE_COMMENT, name: Create Comment}
-                  - {id: JetBrains.YouTrack.LINK_ISSUE, name: Link Issue}
-                  - {id: JetBrains.YouTrack.CREATE_WORK_ITEM, name: Create Work Item}
-                  - {id: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
-                  - {id: JetBrains.YouTrack.UPDATE_ISSUE_PRIVATE_FIELDS, name: Update Issue Private Fields}
-                  - {id: JetBrains.YouTrack.UPDATE_WATCHERS, name: Update Watchers}
-                  - {id: JetBrains.YouTrack.UPDATE_VOTERS, name: Update Voters}
-                  - {id: JetBrains.YouTrack.DELETE_COMMENT, name: Delete Comment}
-                  - {id: JetBrains.YouTrack.DELETE_ATTACHMENT, name: Delete Attachment}
-                  - {id: jetbrains.jetpass.project-read-basic, name: Read Project Basic}
-                  - {id: jetbrains.jetpass.profile-updateSelf, name: Update Own Profile}
-                  - {id: jetbrains.jetpass.user-read-basic, name: Read User Basic}
-                  - {id: jetbrains.jetpass.user-read, name: Read User}
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-update, key: JetBrains.YouTrack.UPDATE_ISSUE, name: Update Issue}
+                  - {id: permission-comment, key: JetBrains.YouTrack.CREATE_COMMENT, name: Create Comment}
+                  - {id: permission-link, key: JetBrains.YouTrack.LINK_ISSUE, name: Link Issue}
+                  - {id: permission-work-item, key: JetBrains.YouTrack.CREATE_WORK_ITEM, name: Create Work Item}
+                  - {id: permission-delete-issue, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+                  - {id: permission-delete-comment, key: JetBrains.YouTrack.DELETE_COMMENT, name: Delete Comment}
+                  - {id: permission-delete-attachment, key: JetBrains.YouTrack.DELETE_ATTACHMENT_ISSUE, name: Delete Attachment}
+                  - {id: permission-create-attachment, key: JetBrains.YouTrack.CREATE_ATTACHMENT_ISSUE, name: Create Attachment}
+                  - {id: permission-create-article-comment, key: JetBrains.YouTrack.CREATE_ARTICLE_COMMENT, name: Create Article Comment}
+                  - {id: permission-create-article, key: JetBrains.YouTrack.CREATE_ARTICLE, name: Create Article}
+                  - {id: jetbrains.jetpass.project-read-basic, key: jetbrains.jetpass.project-read-basic, name: Read Project Basic}
+                  - {id: jetbrains.jetpass.profile-updateSelf, key: jetbrains.jetpass.profile-updateSelf, name: Update Own Profile}
+                  - {id: jetbrains.jetpass.user-read-basic, key: jetbrains.jetpass.user-read-basic, name: Read User Basic}
+                  - {id: jetbrains.jetpass.user-read, key: jetbrains.jetpass.user-read, name: Read User}
           - request: {method: POST, urlPath: /api/roles}
             response:
               status: 200
@@ -46,12 +46,12 @@
                 id: target-role
                 name: Agent Writer
                 permissions:
-                  - {id: JetBrains.YouTrack.READ_ISSUE}
-                  - {id: JetBrains.YouTrack.CREATE_ISSUE}
-                  - {id: JetBrains.YouTrack.UPDATE_ISSUE}
-                  - {id: JetBrains.YouTrack.CREATE_COMMENT}
-                  - {id: JetBrains.YouTrack.LINK_ISSUE}
-                  - {id: JetBrains.YouTrack.CREATE_WORK_ITEM}
+                  - {id: permission-read}
+                  - {id: permission-create}
+                  - {id: permission-update}
+                  - {id: permission-comment}
+                  - {id: permission-link}
+                  - {id: permission-work-item}
                   - {id: jetbrains.jetpass.project-read-basic}
                   - {id: jetbrains.jetpass.profile-updateSelf}
                   - {id: jetbrains.jetpass.user-read-basic}
@@ -67,9 +67,9 @@
           - --extra-vars
           - >-
             {{ {'hub_roles': [{'name': 'Agent Writer', 'copy_from': 'Contributor',
-            'deny': ['JetBrains.YouTrack.DELETE_ISSUE', 'JetBrains.YouTrack.UPDATE_ISSUE_PRIVATE_FIELDS',
-            'JetBrains.YouTrack.UPDATE_WATCHERS', 'JetBrains.YouTrack.UPDATE_VOTERS',
-            'JetBrains.YouTrack.DELETE_COMMENT', 'JetBrains.YouTrack.DELETE_ATTACHMENT']}]} | to_json }}
+            'deny': ['JetBrains.YouTrack.DELETE_ISSUE', 'JetBrains.YouTrack.DELETE_COMMENT',
+            'JetBrains.YouTrack.DELETE_ATTACHMENT_ISSUE', 'JetBrains.YouTrack.CREATE_ATTACHMENT_ISSUE',
+            'JetBrains.YouTrack.CREATE_ARTICLE_COMMENT', 'JetBrains.YouTrack.CREATE_ARTICLE']}]} | to_json }}
       environment:
         ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
         YTC_TEST_URL: "{{ youtrack_url }}"
@@ -90,17 +90,17 @@
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
             == ['/api/roles?fields=id,name&$skip=0&$top=100',
-                '/api/roles/source-role?fields=id,name,permissions(id,name)',
+                '/api/roles/source-role?fields=id,name,permissions(id,key,name)',
                 '/api/roles?fields=id,name,permissions(id)']
           - >-
             ((stub_journal_response.json.requests | reverse | list)[2].request.body | from_json)
             == {'name': 'Agent Writer', 'permissions': [
-                {'id': 'JetBrains.YouTrack.READ_ISSUE'},
-                {'id': 'JetBrains.YouTrack.CREATE_ISSUE'},
-                {'id': 'JetBrains.YouTrack.UPDATE_ISSUE'},
-                {'id': 'JetBrains.YouTrack.CREATE_COMMENT'},
-                {'id': 'JetBrains.YouTrack.LINK_ISSUE'},
-                {'id': 'JetBrains.YouTrack.CREATE_WORK_ITEM'},
+                {'id': 'permission-read'},
+                {'id': 'permission-create'},
+                {'id': 'permission-update'},
+                {'id': 'permission-comment'},
+                {'id': 'permission-link'},
+                {'id': 'permission-work-item'},
                 {'id': 'jetbrains.jetpass.project-read-basic'},
                 {'id': 'jetbrains.jetpass.profile-updateSelf'},
                 {'id': 'jetbrains.jetpass.user-read-basic'},
@@ -134,9 +134,9 @@
                 id: source-role
                 name: Agent
                 permissions:
-                  - {id: permission-create, name: Create Issue}
-                  - {id: permission-delete, name: Delete Issue}
-                  - {id: permission-read, name: Read Issue}
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-delete, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
           - request: {method: GET, urlPath: /api/roles/target-role}
             response:
               status: 200
@@ -145,8 +145,8 @@
                 id: target-role
                 name: Automation Accounts
                 permissions:
-                  - {id: permission-create, name: Create Issue}
-                  - {id: permission-read, name: Read Issue}
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
       no_log: true
     - name: Load the stub mappings
       ansible.builtin.include_tasks: ../tasks/stub_load.yml
@@ -201,9 +201,9 @@
                 id: source-role
                 name: Agent
                 permissions:
-                  - {id: permission-create, name: Create Issue}
-                  - {id: permission-delete, name: Delete Issue}
-                  - {id: permission-read, name: Read Issue}
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-delete, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
           - request: {method: GET, urlPath: /api/roles/target-role}
             response:
               status: 200
@@ -212,9 +212,9 @@
                 id: target-role
                 name: Automation Accounts
                 permissions:
-                  - {id: permission-create, name: Create Issue}
-                  - {id: permission-delete, name: Delete Issue}
-                  - {id: permission-legacy, name: Legacy Permission}
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-delete, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+                  - {id: permission-legacy, key: Legacy, name: Legacy Permission}
           - request: {method: POST, urlPath: /api/roles/target-role}
             response:
               status: 200
@@ -257,8 +257,8 @@
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
             == ['/api/roles?fields=id,name&$skip=0&$top=100',
-                '/api/roles/source-role?fields=id,name,permissions(id,name)',
-                '/api/roles/target-role?fields=id,name,permissions(id,name)',
+                '/api/roles/source-role?fields=id,name,permissions(id,key,name)',
+                '/api/roles/target-role?fields=id,name,permissions(id,key,name)',
                 '/api/roles/target-role?fields=id,name,permissions(id)']
           - >-
             ((stub_journal_response.json.requests | reverse | list)[3].request.body | from_json)
