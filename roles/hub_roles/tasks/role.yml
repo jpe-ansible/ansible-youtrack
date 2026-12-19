@@ -219,11 +219,15 @@
     or (hub_roles_permission.id | default(none)) in hub_roles_item.deny
     or (hub_roles_permission.name | default(none)) in hub_roles_item.deny
 
-- name: Keep the target permission keys that match desired source keys
+# The source role already holds every permission YouTrack implies for its keys, so any other
+# non-denied key on the target is drift.
+- name: Keep the target permission keys that are not denied
   ansible.builtin.set_fact:
     hub_roles_target_kept_permission_keys: >-
       {{ hub_roles_target_role.permissions
-         | selectattr('key', 'in', hub_roles_desired_permission_keys)
+         | rejectattr('key', 'in', hub_roles_item.deny)
+         | rejectattr('name', 'in', hub_roles_item.deny)
+         | rejectattr('id', 'in', hub_roles_item.deny)
          | map(attribute='key') | list }}
 
 - name: Reset the YouTrack permission request body
