@@ -33,10 +33,10 @@ exports.rule = entities.Issue.onChange({
         }
       };
       issue.comments.added.forEach(keepNewest);
-      // A caller often comments in one request and changes the state in the next,
-      // so the closer's own comment from the last ten minutes also counts as the reason.
+      // A caller comments the reason in one request and changes the state in the next,
+      // so the closer's own comment from the last two minutes also counts as the reason.
       if (!newestComment) {
-        const since = Date.now() - 10 * 60 * 1000;
+        const since = Date.now() - 2 * 60 * 1000;
         issue.comments.forEach((comment) => {
           if (comment.created >= since && comment.author && comment.author.login === ctx.currentUser.login) {
             keepNewest(comment);
