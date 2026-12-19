@@ -78,10 +78,12 @@
     custom_fields_attach_added: {}
 
 # The attach body is the documented one: the field id and the attachment type. A project named in project_overrides
-# also sends its bundle, so its attachment takes that bundle. Any other attachment takes the field default.
+# also sends its bundle, so its attachment takes that bundle. The override attach also sends empty default values and
+# allows empty values, so the server copies no default values from the field default bundle, which the override bundle
+# need not contain. Any other attachment takes the field default.
 # A bundle that differs from the declaration stops the run.
-# canBeEmpty of a bundle-backed attachment is set afterwards when it differs, because the documented attach body has
-# no canBeEmpty. A field of another type has no empty-value setting.
+# The role sets the project's declared default values and the empty-value setting of a bundle-backed attachment
+# afterwards. A field of another type has no empty-value setting.
 - name: Attach the custom field to the project when it is not attached
   when: custom_fields_attachment.id is not defined
   block:
@@ -103,7 +105,9 @@
         body: >-
           {{ {'field': {'id': custom_fields_now.id}, '$type': custom_fields_project_type}
              | combine({'bundle': {'id': custom_fields_attach_bundle_id,
-                                   '$type': custom_fields_bundle_types[custom_fields_kind]}}
+                                   '$type': custom_fields_bundle_types[custom_fields_kind]},
+                        'defaultValues': [],
+                        'canBeEmpty': true}
                        if custom_fields_attach_is_override and custom_fields_kind in custom_fields_bundle_types
                        else {}) }}
         status_code: [200, 201]
@@ -138,6 +142,9 @@
   ansible.builtin.set_fact:
     custom_fields_attachment_target: >-
       {{ custom_fields_attach_added.json if custom_fields_attach_added.json is defined else custom_fields_attachment }}
+
+- name: Ensure the default values of the custom field in this project
+  ansible.builtin.include_tasks: project_default_values.yml
 
 # A stored false must count as set. The filter with true would treat it as unset and send the update on every run.
 - name: Set canBeEmpty of the attachment when it differs
@@ -179,6 +186,3 @@
           Setting canBeEmpty of custom field {{ custom_fields_item.name }} in project {{ custom_fields_project }} failed
           with HTTP status {{ ansible_failed_result.status | default('unknown') }}. Server response:
           {{ ansible_failed_result.content | default('none') | truncate(300) }}
-
-- name: Ensure the default values of the custom field in this project
-  ansible.builtin.include_tasks: project_default_values.yml
