@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.10.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.9.0...v0.10.0) (2026-12-19)
+
+
+### Features
+
+* **group_project_roles:** ensure group project role assignments ([#51](https://github.com/jpe-ansible/ansible-youtrack/issues/51)) ([a20569e](https://github.com/jpe-ansible/ansible-youtrack/commit/a20569eca1bdd8341a7ab5ec3ffaed5e658720da))
+* **hub_roles:** ensure Hub roles copied from a source role minus listed permissions ([#48](https://github.com/jpe-ansible/ansible-youtrack/issues/48)) ([dd086cc](https://github.com/jpe-ansible/ansible-youtrack/commit/dd086cce1bf4fafa650b2029c7f0694bcb710fe7))
+* **service_users:** ensure YouTrack service users and their Hub roles ([#47](https://github.com/jpe-ansible/ansible-youtrack/issues/47)) ([6d99496](https://github.com/jpe-ansible/ansible-youtrack/commit/6d9949613ecc3e8f9a0f9641aacc6f3a333e39bb))
+
+
+### Bug Fixes
+
+* **apps:** read the project list's items key, not the dict method ([#53](https://github.com/jpe-ansible/ansible-youtrack/issues/53)) ([95f908f](https://github.com/jpe-ansible/ansible-youtrack/commit/95f908fae740f9428a7737fcf213fe9daa33b6d8))
+* **service_tokens:** report API failures safely ([#52](https://github.com/jpe-ansible/ansible-youtrack/issues/52)) ([32877a7](https://github.com/jpe-ansible/ansible-youtrack/commit/32877a73a37229e19e6b37eb0c98a0ae8347c206))
+* **service_users:** keep hub_roles during branch sync ([6d99496](https://github.com/jpe-ansible/ansible-youtrack/commit/6d9949613ecc3e8f9a0f9641aacc6f3a333e39bb))
+* **service_users:** keep the global project response when the named lookup is skipped ([#50](https://github.com/jpe-ansible/ansible-youtrack/issues/50)) ([bc9b9d4](https://github.com/jpe-ansible/ansible-youtrack/commit/bc9b9d44f7d31e7716b4d31a26d30fd2f9ab594e))
+
 ## [0.9.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.8.0...v0.9.0) (2026-12-14)
 
 
