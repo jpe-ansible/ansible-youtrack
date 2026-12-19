@@ -40,7 +40,6 @@
                 id: target-role
                 key: automation-accounts
                 name: Automation Accounts
-                permissions: []
           - request: {method: POST, urlPath: /hub/api/rest/roles/target-role/permissions}
             response: {status: 200, headers: "{{ stub_json }}", jsonBody: {}}
       no_log: true
