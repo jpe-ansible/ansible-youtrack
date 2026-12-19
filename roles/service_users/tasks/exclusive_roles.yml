@@ -1,0 +1,201 @@
+---
+- name: Stop before exclusive role reconciliation can target the Hub administrator
+  ansible.builtin.assert:
+    that:
+      - service_users_item.login != 'admin'
+    fail_msg: Exclusive role reconciliation does not target the Hub administrator.
+
+- name: Find the YouTrack user for the exclusive service user
+  block:
+    - name: Request the YouTrack user matching the exclusive service user login
+      ansible.builtin.uri:
+        url: >-
+          {{ youtrack_url }}/api/users?query={{ service_users_item.login | urlencode }}&fields=id,login,$type
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ service_users_youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: service_users_exclusive_youtrack_user_response
+  rescue:
+    - name: Stop when the exclusive YouTrack user lookup fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding YouTrack user {{ service_users_item.login }} for exclusive role reconciliation failed with HTTP
+          status {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the YouTrack users returned for the exclusive service user
+  ansible.builtin.set_fact:
+    service_users_exclusive_youtrack_users: >-
+      {{ service_users_exclusive_youtrack_user_response.json | default([]) }}
+  no_log: true
+
+- name: Stop when the exclusive YouTrack user lookup does not return a list
+  ansible.builtin.assert:
+    that:
+      - service_users_exclusive_youtrack_users is sequence
+      - service_users_exclusive_youtrack_users is not string
+      - service_users_exclusive_youtrack_users is not mapping
+    fail_msg: >-
+      Finding YouTrack user {{ service_users_item.login }} for exclusive role reconciliation returned a response that
+      is not a list.
+
+- name: Keep the exact YouTrack user for the exclusive service user
+  ansible.builtin.set_fact:
+    service_users_exclusive_matching_youtrack_users: >-
+      {{ service_users_exclusive_youtrack_users
+         | selectattr('login', 'equalto', service_users_item.login) | list }}
+
+- name: Stop unless exactly one YouTrack user matches the exclusive service user
+  ansible.builtin.assert:
+    that:
+      - service_users_exclusive_matching_youtrack_users | length == 1
+    fail_msg: >-
+      Expected exactly one YouTrack user with login {{ service_users_item.login }} for exclusive role reconciliation.
+
+- name: Stop when the matching YouTrack user has no ID or type
+  ansible.builtin.assert:
+    that:
+      - service_users_exclusive_matching_youtrack_users[0].id is defined
+      - service_users_exclusive_matching_youtrack_users[0].id | string | length > 0
+      - service_users_exclusive_matching_youtrack_users[0]['$type'] is defined
+      - service_users_exclusive_matching_youtrack_users[0]['$type'] | string | length > 0
+    fail_msg: >-
+      YouTrack user {{ service_users_item.login }} must include an ID and type before exclusive role reconciliation.
+
+- name: Read the Hub global project for exclusive role reconciliation
+  block:
+    - name: Request the Hub global project for exclusive role reconciliation
+      ansible.builtin.uri:
+        url: "{{ service_users_hub_url }}/projects/global?fields=id,key,global"
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: service_users_exclusive_global_project_response
+  rescue:
+    - name: Stop when the Hub global project lookup for exclusive role reconciliation fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding the Hub global project for {{ service_users_item.login }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the Hub global project for exclusive role reconciliation
+  ansible.builtin.set_fact:
+    service_users_exclusive_global_project: "{{ service_users_exclusive_global_project_response.json }}"
+  no_log: true
+
+- name: Stop unless the Hub global project has an ID and is global
+  ansible.builtin.assert:
+    that:
+      - service_users_exclusive_global_project is mapping
+      - service_users_exclusive_global_project.id is defined
+      - service_users_exclusive_global_project.id | string | length > 0
+      - service_users_exclusive_global_project.global is defined
+      - service_users_exclusive_global_project.global | bool
+    fail_msg: The Hub global project response must include its ID and global flag.
+
+- name: Start reading the exclusive service user's Hub role assignments
+  ansible.builtin.set_fact:
+    service_users_paged_url: >-
+      {{ service_users_hub_url }}/users/{{ service_users_current_user_id
+      }}/projectroles?fields=id,role(id,name),project(id)
+    service_users_paged_skip: 0
+    service_users_paged_rows: []
+    service_users_paged_login: "{{ service_users_item.login }}"
+
+- name: Read the exclusive service user's Hub role assignments
+  ansible.builtin.include_tasks: read_project_roles.yml
+
+- name: Keep the exclusive service user's Hub role assignments
+  ansible.builtin.set_fact:
+    service_users_exclusive_hub_assignments: "{{ service_users_paged_result }}"
+  no_log: true
+
+- name: Stop when a Hub role assignment is missing its identity fields
+  ansible.builtin.assert:
+    that:
+      - service_users_exclusive_hub_assignments | selectattr('id', 'defined') | list | length
+        == service_users_exclusive_hub_assignments | length
+      - service_users_exclusive_hub_assignments | selectattr('role.id', 'defined') | list | length
+        == service_users_exclusive_hub_assignments | length
+      - service_users_exclusive_hub_assignments | selectattr('role.name', 'defined') | list | length
+        == service_users_exclusive_hub_assignments | length
+      - service_users_exclusive_hub_assignments | selectattr('project.id', 'defined') | list | length
+        == service_users_exclusive_hub_assignments | length
+    fail_msg: >-
+      Hub role assignments for {{ service_users_item.login }} must include assignment, role, and project IDs and the
+      role name before exclusive reconciliation.
+
+- name: Keep the declared global Hub role names for the exclusive service user
+  ansible.builtin.set_fact:
+    service_users_exclusive_declared_global_role_names: >-
+      {{ service_users_item.roles
+         | rejectattr('project', 'defined')
+         | map(attribute='role') | list }}
+
+- name: Keep undeclared global Hub role assignments for the exclusive service user
+  ansible.builtin.set_fact:
+    service_users_exclusive_undeclared_hub_assignments: >-
+      {{ service_users_exclusive_hub_assignments
+         | selectattr('project.id', 'equalto', service_users_exclusive_global_project.id)
+         | rejectattr('role.name', 'in', service_users_exclusive_declared_global_role_names)
+         | list }}
+  no_log: true
+
+- name: Report each Hub role assignment exclusive check mode would remove
+  ansible.builtin.debug:
+    msg: >-
+      Would remove Hub role {{ service_users_exclusive_assignment.role.name }} globally from service user
+      {{ service_users_item.login }} (assignment {{ service_users_exclusive_assignment.id }}).
+  loop: "{{ service_users_exclusive_undeclared_hub_assignments }}"
+  loop_control:
+    loop_var: service_users_exclusive_assignment
+    label: "{{ service_users_exclusive_assignment.id }}"
+  when: ansible_check_mode
+
+- name: Remove each undeclared global Hub role assignment for the exclusive service user
+  ansible.builtin.include_tasks: remove_hub_assignment.yml
+  loop: "{{ service_users_exclusive_undeclared_hub_assignments }}"
+  loop_control:
+    loop_var: service_users_exclusive_assignment
+    label: "{{ service_users_exclusive_assignment.id }}"
+  when: not ansible_check_mode
+
+- name: Start reading YouTrack projects for exclusive role reconciliation
+  ansible.builtin.set_fact:
+    service_users_youtrack_pages_url: "{{ youtrack_url }}/api/admin/projects?fields=id,shortName"
+    service_users_youtrack_pages_label: projects for {{ service_users_item.login }}
+    service_users_youtrack_pages_skip: 0
+    service_users_youtrack_pages_rows: []
+
+- name: Read YouTrack projects for exclusive role reconciliation
+  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+
+- name: Keep YouTrack projects for exclusive role reconciliation
+  ansible.builtin.set_fact:
+    service_users_exclusive_youtrack_projects: "{{ service_users_youtrack_pages_result }}"
+  no_log: true
+
+- name: Stop when a YouTrack project is missing its ID or short name
+  ansible.builtin.assert:
+    that:
+      - service_users_exclusive_youtrack_projects | selectattr('id', 'defined') | list | length
+        == service_users_exclusive_youtrack_projects | length
+      - service_users_exclusive_youtrack_projects | selectattr('shortName', 'defined') | list | length
+        == service_users_exclusive_youtrack_projects | length
+    fail_msg: YouTrack projects must include IDs and short names before exclusive role reconciliation.
+
+- name: Remove undeclared project roles for each YouTrack project
+  ansible.builtin.include_tasks: remove_undeclared_project_roles.yml
+  loop: "{{ service_users_exclusive_youtrack_projects }}"
+  loop_control:
+    loop_var: service_users_exclusive_project
+    label: "{{ service_users_exclusive_project.shortName }}"

@@ -127,3 +127,9 @@
     label: >-
       {{ service_users_role_item.role }}
       {{ 'globally' if service_users_role_item.project is not defined else 'in ' ~ service_users_role_item.project }}
+
+- name: Reconcile undeclared roles for an exclusive service user
+  ansible.builtin.include_tasks: exclusive_roles.yml
+  when:
+    - service_users_item.exclusive | default(false) | bool
+    - service_users_current_user_id | length > 0

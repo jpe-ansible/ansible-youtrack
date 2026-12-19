@@ -1,0 +1,76 @@
+---
+- name: Start reading role assignments for project {{ service_users_exclusive_project.shortName }}
+  ansible.builtin.set_fact:
+    service_users_youtrack_pages_url: >-
+      {{ youtrack_url ~ '/api/assignedRoles?query=scope:%20'
+      ~ service_users_exclusive_project.id
+      ~ '!&fields=id,role(id,name),holder(id,$type),scope(id,project(id))' }}
+    service_users_youtrack_pages_label: >-
+      role assignments for project {{ service_users_exclusive_project.shortName }}
+    service_users_youtrack_pages_skip: 0
+    service_users_youtrack_pages_rows: []
+
+- name: Read role assignments for project {{ service_users_exclusive_project.shortName }}
+  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+
+- name: Keep role assignments for project {{ service_users_exclusive_project.shortName }}
+  ansible.builtin.set_fact:
+    service_users_exclusive_project_assignments: "{{ service_users_youtrack_pages_result }}"
+  no_log: true
+
+- name: Stop when a project role assignment is missing its identity fields
+  ansible.builtin.assert:
+    that:
+      - service_users_exclusive_project_assignments | selectattr('id', 'defined') | list | length
+        == service_users_exclusive_project_assignments | length
+      - service_users_exclusive_project_assignments | selectattr('role.id', 'defined') | list | length
+        == service_users_exclusive_project_assignments | length
+      - service_users_exclusive_project_assignments | selectattr('role.name', 'defined') | list | length
+        == service_users_exclusive_project_assignments | length
+      - service_users_exclusive_project_assignments | selectattr('holder.id', 'defined') | list | length
+        == service_users_exclusive_project_assignments | length
+      - service_users_exclusive_project_assignments | selectattr('holder.$type', 'defined') | list | length
+        == service_users_exclusive_project_assignments | length
+    fail_msg: >-
+      Project role assignments for {{ service_users_exclusive_project.shortName }} must include assignment, role, and
+      holder identity fields before exclusive reconciliation.
+
+- name: Keep declared role names for project {{ service_users_exclusive_project.shortName }}
+  ansible.builtin.set_fact:
+    service_users_exclusive_declared_project_role_names: >-
+      {{ service_users_item.roles
+         | selectattr('project', 'defined')
+         | selectattr('project', 'equalto', service_users_exclusive_project.shortName)
+         | map(attribute='role') | list }}
+
+- name: Keep this user's undeclared role assignments for project {{ service_users_exclusive_project.shortName }}
+  ansible.builtin.set_fact:
+    service_users_exclusive_undeclared_project_assignments: >-
+      {{ service_users_exclusive_project_assignments
+         | selectattr('scope.project.id', 'defined')
+         | selectattr('scope.project.id', 'equalto', service_users_exclusive_project.id)
+         | selectattr('holder.id', 'equalto', service_users_exclusive_matching_youtrack_users[0].id)
+         | selectattr('holder.$type', 'equalto', service_users_exclusive_matching_youtrack_users[0]['$type'])
+         | rejectattr('role.name', 'in', service_users_exclusive_declared_project_role_names)
+         | list }}
+  no_log: true
+
+- name: Report each project role assignment exclusive check mode would remove
+  ansible.builtin.debug:
+    msg: >-
+      Would remove YouTrack role {{ service_users_exclusive_assignment.role.name }} from project
+      {{ service_users_exclusive_project.shortName }} for service user {{ service_users_item.login }}
+      (assignment {{ service_users_exclusive_assignment.id }}).
+  loop: "{{ service_users_exclusive_undeclared_project_assignments }}"
+  loop_control:
+    loop_var: service_users_exclusive_assignment
+    label: "{{ service_users_exclusive_assignment.id }}"
+  when: ansible_check_mode
+
+- name: Remove each undeclared project role assignment for the exclusive service user
+  ansible.builtin.include_tasks: remove_project_assignment.yml
+  loop: "{{ service_users_exclusive_undeclared_project_assignments }}"
+  loop_control:
+    loop_var: service_users_exclusive_assignment
+    label: "{{ service_users_exclusive_assignment.id }}"
+  when: not ansible_check_mode

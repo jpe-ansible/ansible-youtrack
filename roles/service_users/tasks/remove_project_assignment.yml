@@ -1,0 +1,22 @@
+---
+- name: Remove YouTrack project role assignment {{ service_users_exclusive_assignment.id }}
+  block:
+    - name: Request removal of the exclusive service user's YouTrack project role assignment
+      ansible.builtin.uri:
+        url: >-
+          {{ youtrack_url }}/api/assignedRoles/{{ service_users_exclusive_assignment.id }}
+        method: DELETE
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ service_users_youtrack_api_key }}"
+        status_code: [200, 204]
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+      changed_when: true
+      no_log: true
+  rescue:
+    - name: Stop when the YouTrack project role assignment cannot be removed
+      ansible.builtin.fail:
+        msg: >-
+          Removing YouTrack role {{ service_users_exclusive_assignment.role.name }} from service user
+          {{ service_users_item.login }} in project {{ service_users_exclusive_project.shortName }} failed with HTTP
+          status {{ ansible_failed_result.status | default('unknown') }}.

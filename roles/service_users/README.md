@@ -1,7 +1,8 @@
 # service_users
 
 Ensures declared YouTrack Hub service users exist and have the specified global or project roles. New users are created
-with a login and full name, without password credentials. The role never deletes a user or removes a role assignment.
+with a login and full name, without password credentials. Role assignments are removed only when that user is declared
+with exclusive: true.
 
 ## Usage
 
@@ -46,11 +47,13 @@ The service user role runs before `service_tokens` so the account exists before 
 | `youtrack_validate_certs` | bool | No | `true` | Verify the server certificate. Set to `false` only for a test server with a self-signed certificate. |
 | `service_users_hub_url` | str | No | `{{ youtrack_url }}/hub/api/rest` | Hub REST base URL. No trailing slash. |
 | `service_users_declared` | list of dict | No | `[]` | Service users and the roles they must hold globally or in project scopes. |
+| `service_users_declared[].exclusive` | bool | No | false | Opt in to removing assignments not listed for this user. |
 
-Each `service_users_declared` entry has `login` (str, required), `full_name` (str, required), and `roles` (list,
-required). Each role entry has `role` (str, required), the exact Hub role name for a global assignment or YouTrack role
-name for a project assignment, and `project` (str, optional), the project short name. Omit `project` to assign the role
-in the global project.
+Each `service_users_declared` entry has `login` (str, required), `full_name` (str, required), `exclusive` (bool,
+optional, default false), and `roles` (list, required). Set `exclusive: true` only when the declared roles are the
+complete intended role set for that service user. Each role entry has `role` (str, required), the exact Hub role name
+for a global assignment or YouTrack role name for a project assignment, and `project` (str, optional), the project
+short name. Omit `project` to assign the role in the global project.
 
 ## Outputs
 
@@ -61,13 +64,17 @@ in the global project.
 ## Behavior and permissions
 
 - Looks up users by exact login and creates missing users with `login` and `name` only. No password is set.
-- Adds only missing role assignments. Existing assignments and undeclared users and roles are left unchanged.
+- Adds only missing declared role assignments.
+- For a user with `exclusive: true`, removes global Hub and project-scoped YouTrack role assignments not declared for
+  that exact user. Other users and groups are not selected for removal.
+- In check mode, reports each assignment it would remove and sends no removal request.
+- Users without `exclusive: true` keep every existing role assignment.
 - Project-scoped roles are assigned through the YouTrack REST API; global roles remain assigned through Hub.
 - Reads every page of a user's project roles and stops rather than acting on a partial list over 10000 entries.
 - The Hub token needs `Create User`, `Read User Full`, `Read Role`, and `Read Project Basic` permissions to create users,
-  resolve global roles and the global project, and add global assignments.
+  resolve global roles and the global project, and add or remove global assignments.
 - Project-scoped assignments use the YouTrack REST API and `service_users_youtrack_api_key` for user, role, project, and
-  assignment lookups and creation.
+  assignment lookups, creation, and removal.
 - Every request that sends the API key suppresses task output.
 
 ## References
