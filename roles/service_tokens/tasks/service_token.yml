@@ -13,13 +13,25 @@
         return_content: true
       check_mode: false
       no_log: true
+      failed_when: false
       register: service_tokens_user_response
   rescue:
     - name: Stop when the Hub user lookup fails
       ansible.builtin.fail:
         msg: >-
-          Finding Hub user {{ service_tokens_item.login }} failed with HTTP status
-          {{ ansible_failed_result.status | default('unknown') }}.
+          HTTP status {{ ansible_failed_result.status | default('unknown') }} for GET /users.
+
+- name: Stop when the Hub user lookup request fails
+  ansible.builtin.fail:
+    msg: >-
+      HTTP status {{ service_tokens_user_response.status | default('unknown') }} for GET /users.
+      {% if service_tokens_user_response.json is mapping and service_tokens_user_response.json.error is defined %}
+      error={{ service_tokens_user_response.json.error | string | replace(youtrack_api_key | string, '[REDACTED]') }}
+      {% endif %}
+      {% if service_tokens_user_response.json is mapping and service_tokens_user_response.json.error_description is defined %}
+      error_description={{ service_tokens_user_response.json.error_description | string | replace(youtrack_api_key | string, '[REDACTED]') }}
+      {% endif %}
+  when: service_tokens_user_response.status | default(0) != 200
 
 - name: Keep the Hub user list from the paged response
   ansible.builtin.set_fact:
@@ -68,13 +80,27 @@
         return_content: true
       check_mode: false
       no_log: true
+      failed_when: false
       register: service_tokens_service_response
   rescue:
     - name: Stop when the Hub service lookup fails
       ansible.builtin.fail:
         msg: >-
-          Finding the YouTrack Hub service failed with HTTP status
-          {{ ansible_failed_result.status | default('unknown') }}.
+          HTTP status {{ ansible_failed_result.status | default('unknown') }} for GET /services.
+
+- name: Stop when the Hub service lookup request fails
+  ansible.builtin.fail:
+    msg: >-
+      HTTP status {{ service_tokens_service_response.status | default('unknown') }} for GET /services.
+      {% if service_tokens_service_response.json is mapping and service_tokens_service_response.json.error is defined %}
+      error={{ service_tokens_service_response.json.error | string | replace(youtrack_api_key | string, '[REDACTED]') }}
+      {% endif %}
+      {% if service_tokens_service_response.json is mapping and service_tokens_service_response.json.error_description is defined %}
+      error_description={{ service_tokens_service_response.json.error_description | string | replace(youtrack_api_key | string, '[REDACTED]') }}
+      {% endif %}
+  when:
+    - service_tokens_resolved_service_id | length == 0
+    - service_tokens_service_response.status | default(0) != 200
 
 - name: Keep the Hub service list from the paged response
   ansible.builtin.set_fact:
