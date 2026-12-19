@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.12.0...v0.12.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **hub_roles:** copy YouTrack role permissions ([#62](https://github.com/jpe-ansible/ansible-youtrack/issues/62)) ([b460a07](https://github.com/jpe-ansible/ansible-youtrack/commit/b460a07c8c46594eb522fe3c83f7a695d76f5381))
+
 ## [0.12.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.11.0...v0.12.0) (2026-12-19)
 
 
