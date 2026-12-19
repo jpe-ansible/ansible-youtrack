@@ -194,3 +194,117 @@
           Updating project {{ projects_item.short_name }} failed with HTTP status
           {{ ansible_failed_result.status | default('unknown') }}. Server response:
           {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+# Time tracking is read and changed only when the declaration names the option. A project that check mode would
+# create has no id yet and no readable setting, so the block waits for a project the server knows.
+- name: Set the project time tracking when the declaration names it
+  when:
+    - projects_item.time_tracking is defined
+    - projects_target_id | length > 0
+  block:
+    - name: Read the current time tracking setting of the project
+      block:
+        - name: Request the time tracking setting
+          ansible.builtin.uri:
+            url: "{{ youtrack_url }}{{ projects_path }}/{{ projects_target_id }}/timeTrackingSettings?fields=enabled"
+            method: GET
+            headers:
+              Accept: application/json
+              Authorization: "Bearer {{ youtrack_api_key }}"
+            validate_certs: "{{ projects_validate_certs }}"
+            return_content: true
+          check_mode: false
+          no_log: true
+          register: projects_time_tracking_now
+      rescue:
+        - name: Stop when the time tracking setting cannot be read
+          ansible.builtin.fail:
+            msg: >-
+              Reading the time tracking setting of project {{ projects_item.short_name }} failed with HTTP status
+              {{ ansible_failed_result.status | default('unknown') }}. Server response:
+              {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+    - name: Stop when the time tracking read returns no enabled flag
+      ansible.builtin.assert:
+        that:
+          - projects_time_tracking_now.json is mapping
+          - projects_time_tracking_now.json.enabled is boolean
+        fail_msg: "The time tracking setting of project {{ projects_item.short_name }} returned no enabled flag."
+
+    - name: Note when the time tracking setting differs from the declaration
+      ansible.builtin.set_fact:
+        projects_time_tracking_differs: >-
+          {{ projects_time_tracking_now.json.enabled != projects_item.time_tracking }}
+
+    - name: Change the time tracking when it differs from the declaration
+      when: projects_time_tracking_differs
+      block:
+        - name: Report the time tracking change that check mode would make
+          ansible.builtin.debug:
+            msg: >-
+              Would set the time tracking of project {{ projects_item.short_name }} to
+              {{ projects_item.time_tracking | ternary('on', 'off') }}.
+          changed_when: true
+          when: ansible_check_mode
+
+        - name: Request the time tracking change
+          ansible.builtin.uri:
+            url: "{{ youtrack_url }}{{ projects_path }}/{{ projects_target_id }}/timeTrackingSettings?fields=enabled"
+            method: POST
+            headers:
+              Accept: application/json
+              Authorization: "Bearer {{ youtrack_api_key }}"
+            body_format: json
+            body:
+              enabled: "{{ projects_item.time_tracking }}"
+            status_code: [200, 201]
+            validate_certs: "{{ projects_validate_certs }}"
+            return_content: true
+          when: not ansible_check_mode
+          changed_when: true
+          no_log: true
+          register: projects_time_tracking_posted
+      rescue:
+        - name: Stop when the time tracking cannot be changed
+          ansible.builtin.fail:
+            msg: >-
+              Changing the time tracking of project {{ projects_item.short_name }} failed with HTTP status
+              {{ ansible_failed_result.status | default('unknown') }}. Server response:
+              {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+    - name: Read the time tracking setting again after the change
+      when:
+        - not ansible_check_mode
+        - projects_time_tracking_differs
+      block:
+        - name: Request the time tracking setting once more
+          ansible.builtin.uri:
+            url: "{{ youtrack_url }}{{ projects_path }}/{{ projects_target_id }}/timeTrackingSettings?fields=enabled"
+            method: GET
+            headers:
+              Accept: application/json
+              Authorization: "Bearer {{ youtrack_api_key }}"
+            validate_certs: "{{ projects_validate_certs }}"
+            return_content: true
+          check_mode: false
+          no_log: true
+          register: projects_time_tracking_verify
+      rescue:
+        - name: Stop when the time tracking setting cannot be read again
+          ansible.builtin.fail:
+            msg: >-
+              Reading the time tracking setting of project {{ projects_item.short_name }} again failed with HTTP
+              status {{ ansible_failed_result.status | default('unknown') }}. Server response:
+              {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+    - name: Stop when the time tracking setting still differs after the change
+      ansible.builtin.assert:
+        that:
+          - projects_time_tracking_verify.json.enabled == projects_item.time_tracking
+        fail_msg: >-
+          The time tracking setting of project {{ projects_item.short_name }} is still
+          {{ projects_time_tracking_verify.json.enabled | default('unknown') }} after the change to
+          {{ projects_item.time_tracking | ternary('on', 'off') }} was requested.
+      when:
+        - not ansible_check_mode
+        - projects_time_tracking_differs

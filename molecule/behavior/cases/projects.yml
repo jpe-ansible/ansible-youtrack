@@ -194,6 +194,224 @@
           - stub_reads | length == 3
         fail_msg: "A second run with the same project declaration sent writes."
 
+- name: Case projects - time tracking is turned on for a project that has it off
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    # The time tracking scenario keeps the two reads of the setting distinct: the first read answers off, the read
+    # after the post answers on. The post moves the scenario from readOff to posted.
+    - name: Load the mappings for a project with time tracking off
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: DEMO-1
+                  shortName: DEMO
+                  name: Demonstration Project
+                  description: Example project
+                  archived: false
+                  leader: {id: user-1, login: example-leader}
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "1"}}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters:
+                query: {equalTo: example-leader}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: user-1, login: example-leader}]
+          - request:
+              method: GET
+              urlPath: /api/admin/projects/DEMO-1/timeTrackingSettings
+              queryParameters:
+                fields: {equalTo: enabled}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: {enabled: false}}
+            scenario: projectTimeTracking
+            requiredScenarioState: Started
+            newScenarioState: readOff
+          - request:
+              method: POST
+              urlPath: /api/admin/projects/DEMO-1/timeTrackingSettings
+              queryParameters:
+                fields: {equalTo: enabled}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: {enabled: true}}
+            scenario: projectTimeTracking
+            requiredScenarioState: readOff
+            newScenarioState: posted
+          - request:
+              method: GET
+              urlPath: /api/admin/projects/DEMO-1/timeTrackingSettings
+              queryParameters:
+                fields: {equalTo: enabled}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: {enabled: true}}
+            scenario: projectTimeTracking
+            requiredScenarioState: posted
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the projects role
+      ansible.builtin.include_role:
+        name: projects
+      vars:
+        projects_declared:
+          - short_name: DEMO
+            name: Demonstration Project
+            leader: example-leader
+            description: Example project
+            archived: false
+            time_tracking: true
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    # The time tracking post is the only write and its task reports the change, so the sent post proves changed.
+    - name: Assert the time tracking post is the only write
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 1
+          - stub_writes[0].request.url == '/api/admin/projects/DEMO-1/timeTrackingSettings?fields=enabled'
+          - "stub_writes[0].request.body | from_json == {'enabled': True}"
+          - stub_reads | length == 5
+          - stub_reads[0].request.url is search('^/api/admin/projects\\?fields=')
+          - stub_reads[1].request.url is search('^/api/admin/projects\\?fields=')
+          - "'query=example-leader' in stub_reads[2].request.url"
+          - stub_reads[3].request.url == '/api/admin/projects/DEMO-1/timeTrackingSettings?fields=enabled'
+          - stub_reads[4].request.url == '/api/admin/projects/DEMO-1/timeTrackingSettings?fields=enabled'
+        fail_msg: "The project time tracking case sent unexpected requests."
+
+- name: Case projects - a second run with time tracking on sends no writes
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the mappings for the project with time tracking on
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: DEMO-1
+                  shortName: DEMO
+                  name: Demonstration Project
+                  description: Example project
+                  archived: false
+                  leader: {id: user-1, login: example-leader}
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "1"}}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters:
+                query: {equalTo: example-leader}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: user-1, login: example-leader}]
+          - request:
+              method: GET
+              urlPath: /api/admin/projects/DEMO-1/timeTrackingSettings
+              queryParameters:
+                fields: {equalTo: enabled}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: {enabled: true}}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the projects role
+      ansible.builtin.include_role:
+        name: projects
+      vars:
+        projects_declared:
+          - short_name: DEMO
+            name: Demonstration Project
+            leader: example-leader
+            description: Example project
+            archived: false
+            time_tracking: true
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    # No time tracking post is mapped, so a second write would fail the run. The read proves the setting was checked.
+    - name: Assert no writes were sent
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+          - stub_reads | length == 4
+          - stub_reads[3].request.url == '/api/admin/projects/DEMO-1/timeTrackingSettings?fields=enabled'
+        fail_msg: "A second run with the same time tracking declaration sent writes."
+
+- name: Case projects - a declaration without time tracking reads no time tracking setting
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    # No time tracking mapping is loaded, so any time tracking request would answer 404 and fail the run.
+    - name: Load the mappings for a project without a time tracking declaration
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: DEMO-1
+                  shortName: DEMO
+                  name: Demonstration Project
+                  description: Example project
+                  archived: false
+                  leader: {id: user-1, login: example-leader}
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "1"}}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters:
+                query: {equalTo: example-leader}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: user-1, login: example-leader}]
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the projects role
+      ansible.builtin.include_role:
+        name: projects
+      vars:
+        projects_declared:
+          - short_name: DEMO
+            name: Demonstration Project
+            leader: example-leader
+            description: Example project
+            archived: false
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert no time tracking request was sent
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+          - stub_reads | length == 3
+          - stub_reads[0].request.url is search('^/api/admin/projects\\?fields=')
+          - stub_reads[1].request.url is search('^/api/admin/projects\\?fields=')
+          - "'query=example-leader' in stub_reads[2].request.url"
+        fail_msg: "A declaration without time_tracking read or changed the project time tracking."
+
 - name: Case projects - check mode reports the planned update and sends no writes
   block:
     - name: Reset the stub
