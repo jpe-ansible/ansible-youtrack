@@ -1,7 +1,8 @@
 # projects
 
 Creates declared YouTrack projects and updates their name, description, leader or archived state when those values
-differ. Projects are matched by `short_name`; an existing short name is never changed, and projects are never deleted.
+differ. A project whose declaration names `time_tracking` also gets its time tracking turned on or off. Projects are
+matched by `short_name`; an existing short name is never changed, and projects are never deleted.
 
 ## Usage
 
@@ -17,6 +18,7 @@ roles:
           leader: example-leader
           description: Example project
           archived: false
+          time_tracking: true
 ```
 
 ## Inputs
@@ -35,6 +37,9 @@ Each entry of `projects_declared` has:
 - `leader` (str, required): the login of an existing YouTrack user. It must match exactly one user.
 - `description` (str, optional): the project description. Default `""`.
 - `archived` (bool, optional): whether the project is archived. Default `false`.
+- `time_tracking` (bool, optional): whether the project accepts work items. When the option is set, the role reads the
+  project time tracking setting and turns it on or off. When the option is absent, the role does not read or change
+  time tracking.
 
 ## Behavior
 
@@ -43,10 +48,15 @@ Each entry of `projects_declared` has:
 - Creates a missing project with its name, short name, leader and description. If `archived` is `true`, archives the
   new project in a follow-up update.
 - Updates only differing name, description, leader and archived fields of an existing project.
+- Reads the time tracking setting of a project only when its declaration names `time_tracking`. When the setting
+  differs, it requests the declared value and reads the setting back, stopping the run if the server still reports
+  the old value.
 - Rejects duplicate short names before any API request. It resolves a project's leader before writing that project and
   stops if the login does not match exactly one user.
 - Never renames a project's short name or deletes a project.
-- In check mode, reports each project creation, archive or update it would make and sends no write request.
+- In check mode, reports each project creation, archive, update or time tracking change it would make and sends no
+  write request. A project that would be created has no time tracking setting to read yet, so check mode reports only
+  its creation.
 
 ## Testing
 
