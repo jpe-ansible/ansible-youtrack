@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.11.0...v0.11.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **service_users:** assign project-scoped roles through the YouTrack API ([#57](https://github.com/jpe-ansible/ansible-youtrack/issues/57)) ([b5688d8](https://github.com/jpe-ansible/ansible-youtrack/commit/b5688d82f8b1d0f668da429a75ff6968bd9b58ce))
+
 ## [0.11.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.10.0...v0.11.0) (2026-12-19)
 
 
