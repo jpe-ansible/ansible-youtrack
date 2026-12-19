@@ -1,2 +1,2 @@
 ---
-hub_roles_hub_url: "{{ youtrack_url }}/hub/api/rest"
+hub_roles_hub_url: "{{ youtrack_url }}/api"

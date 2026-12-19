@@ -1,7 +1,7 @@
 ---
 argument_specs:
   main:
-    short_description: Create Hub roles from source roles while excluding listed permissions.
+    short_description: Create YouTrack roles from source roles while excluding listed permissions.
     options:
       youtrack_url:
         type: str
@@ -12,8 +12,7 @@ argument_specs:
         required: true
         no_log: true
         description: >-
-          Permanent token of a Hub administrator with permission to update roles. Sent as a bearer token and never
-          logged.
+          Permanent token with Admin Update App permission. Sent as a bearer token and never logged.
       youtrack_validate_certs:
         type: bool
         required: false
@@ -22,23 +21,23 @@ argument_specs:
       hub_roles_hub_url:
         type: str
         required: false
-        default: "{{ youtrack_url }}/hub/api/rest"
-        description: Hub REST API base URL.
+        default: "{{ youtrack_url }}/api"
+        description: YouTrack REST API base URL.
       hub_roles:
         type: list
         elements: dict
         required: false
         default: []
-        description: Hub roles to synchronize from source roles.
+        description: YouTrack roles to synchronize from source roles.
         options:
           name:
             type: str
             required: true
-            description: Exact name of the target Hub role to create or synchronize.
+            description: Exact name of the target YouTrack role to create or synchronize.
           copy_from:
             type: str
             required: true
-            description: Exact name of the source Hub role whose permissions are copied.
+            description: Exact name of the source YouTrack role whose permissions are copied.
           deny:
             type: list
             elements: str

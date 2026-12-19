@@ -1,0 +1,31 @@
+---
+- name: Request a page of YouTrack roles
+  ansible.builtin.uri:
+    url: "{{ hub_roles_hub_url }}/roles?fields=id,name&$skip={{ hub_roles_roles_skip }}&$top=100"
+    method: GET
+    headers:
+      Accept: application/json
+      Authorization: "Bearer {{ youtrack_api_key }}"
+    validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+    return_content: true
+  check_mode: false
+  no_log: true
+  register: hub_roles_roles_page_response
+
+- name: Stop when a YouTrack role page does not return a list
+  ansible.builtin.assert:
+    that:
+      - hub_roles_roles_page_response.json is sequence
+      - hub_roles_roles_page_response.json is not string
+      - hub_roles_roles_page_response.json is not mapping
+    fail_msg: "Finding YouTrack roles returned a response that is not a list."
+
+- name: Append the YouTrack role page
+  ansible.builtin.set_fact:
+    hub_roles_roles: "{{ hub_roles_roles + hub_roles_roles_page_response.json }}"
+
+- name: Read the next YouTrack role page
+  ansible.builtin.include_tasks: read_roles_page.yml
+  vars:
+    hub_roles_roles_skip: "{{ hub_roles_roles_skip | int + 100 }}"
+  when: hub_roles_roles_page_response.json | length == 100
