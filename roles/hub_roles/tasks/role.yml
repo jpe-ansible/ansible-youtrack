@@ -431,11 +431,13 @@
     - not ansible_check_mode
     - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed
 
-- name: Keep the requested permission keys found in the readback
+- name: Keep every non-denied permission key found in the readback
   ansible.builtin.set_fact:
     hub_roles_readback_kept_permission_keys: >-
       {{ hub_roles_readback_response.json.permissions
-         | selectattr('key', 'in', hub_roles_desired_permission_keys)
+         | rejectattr('key', 'in', hub_roles_item.deny)
+         | rejectattr('name', 'in', hub_roles_item.deny)
+         | rejectattr('id', 'in', hub_roles_item.deny)
          | map(attribute='key') | list }}
   when:
     - not ansible_check_mode
@@ -446,7 +448,7 @@
     that:
       - (hub_roles_readback_kept_permission_keys | sort) == (hub_roles_desired_permission_keys | sort)
     fail_msg: >-
-      Target YouTrack role {{ hub_roles_item.name }} did not retain the requested permission keys.
+      Target YouTrack role {{ hub_roles_item.name }} does not hold exactly the requested permission keys.
       Expected: {{ hub_roles_desired_permission_keys | sort | join(', ') }}.
       Found: {{ hub_roles_readback_kept_permission_keys | sort | join(', ') }}.
   when:
