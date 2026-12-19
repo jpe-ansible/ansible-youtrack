@@ -33,9 +33,15 @@
 - name: Stop when a YouTrack role page contains an invalid role object
   ansible.builtin.assert:
     that:
-      - hub_roles_roles_page_response.json | select('mapping') | list | length == hub_roles_roles_page_response.json | length
-      - hub_roles_roles_page_response.json | selectattr('id', 'defined') | list | length == hub_roles_roles_page_response.json | length
-      - hub_roles_roles_page_response.json | selectattr('name', 'defined') | list | length == hub_roles_roles_page_response.json | length
+      - >-
+        hub_roles_roles_page_response.json | select('mapping') | list | length
+        == hub_roles_roles_page_response.json | length
+      - >-
+        hub_roles_roles_page_response.json | selectattr('id', 'defined') | list | length
+        == hub_roles_roles_page_response.json | length
+      - >-
+        hub_roles_roles_page_response.json | selectattr('name', 'defined') | list | length
+        == hub_roles_roles_page_response.json | length
     fail_msg: "Finding YouTrack roles returned a role without an ID or name."
 
 - name: Keep the rows and offset for the next YouTrack role page

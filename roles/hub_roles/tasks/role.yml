@@ -76,16 +76,24 @@
       - hub_roles_source_role.permissions is sequence
       - hub_roles_source_role.permissions is not string
       - hub_roles_source_role.permissions is not mapping
-      - hub_roles_source_role.permissions | select('mapping') | list | length == hub_roles_source_role.permissions | length
+      - >-
+        hub_roles_source_role.permissions | select('mapping') | list | length
+        == hub_roles_source_role.permissions | length
     fail_msg: >-
       Source YouTrack role {{ hub_roles_item.copy_from }} did not return a permission list of permission objects.
 
 - name: Stop when a source permission is missing its key, ID, or name
   ansible.builtin.assert:
     that:
-      - hub_roles_source_role.permissions | selectattr('id', 'defined') | list | length == hub_roles_source_role.permissions | length
-      - hub_roles_source_role.permissions | selectattr('key', 'defined') | list | length == hub_roles_source_role.permissions | length
-      - hub_roles_source_role.permissions | selectattr('name', 'defined') | list | length == hub_roles_source_role.permissions | length
+      - >-
+        hub_roles_source_role.permissions | selectattr('id', 'defined') | list | length
+        == hub_roles_source_role.permissions | length
+      - >-
+        hub_roles_source_role.permissions | selectattr('key', 'defined') | list | length
+        == hub_roles_source_role.permissions | length
+      - >-
+        hub_roles_source_role.permissions | selectattr('name', 'defined') | list | length
+        == hub_roles_source_role.permissions | length
     fail_msg: >-
       Source YouTrack role {{ hub_roles_item.copy_from }} returned a permission without its ID, key, or name.
 
@@ -153,14 +161,18 @@
       - hub_roles_target_role.permissions is sequence
       - hub_roles_target_role.permissions is not string
       - hub_roles_target_role.permissions is not mapping
-      - hub_roles_target_role.permissions | select('mapping') | list | length == hub_roles_target_role.permissions | length
+      - >-
+        hub_roles_target_role.permissions | select('mapping') | list | length
+        == hub_roles_target_role.permissions | length
     fail_msg: "Target YouTrack role {{ hub_roles_item.name }} did not return a permission list of permission objects."
   when: hub_roles_matching_targets | length == 1
 
 - name: Stop when a target permission is missing its key
   ansible.builtin.assert:
     that:
-      - hub_roles_target_role.permissions | selectattr('key', 'defined') | list | length == hub_roles_target_role.permissions | length
+      - >-
+        hub_roles_target_role.permissions | selectattr('key', 'defined') | list | length
+        == hub_roles_target_role.permissions | length
     fail_msg: "Target YouTrack role {{ hub_roles_item.name }} returned a permission without its key."
   when: hub_roles_matching_targets | length == 1
 
@@ -361,7 +373,9 @@
       - hub_roles_readback_response.json.permissions is sequence
       - hub_roles_readback_response.json.permissions is not string
       - hub_roles_readback_response.json.permissions is not mapping
-      - hub_roles_readback_response.json.permissions | select('mapping') | list | length == hub_roles_readback_response.json.permissions | length
+      - >-
+        hub_roles_readback_response.json.permissions | select('mapping') | list | length
+        == hub_roles_readback_response.json.permissions | length
     fail_msg: "Reading back target YouTrack role {{ hub_roles_item.name }} did not return a permission list."
   when:
     - not ansible_check_mode
@@ -370,7 +384,9 @@
 - name: Stop when a readback permission is missing its key
   ansible.builtin.assert:
     that:
-      - hub_roles_readback_response.json.permissions | selectattr('key', 'defined') | list | length == hub_roles_readback_response.json.permissions | length
+      - >-
+        hub_roles_readback_response.json.permissions | selectattr('key', 'defined') | list | length
+        == hub_roles_readback_response.json.permissions | length
     fail_msg: "Reading back target YouTrack role {{ hub_roles_item.name }} returned a permission without its key."
   when:
     - not ansible_check_mode
