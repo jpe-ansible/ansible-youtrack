@@ -9,9 +9,20 @@ function escapeSlackText(value) {
     .replace(/>/g, '&gt;');
 }
 
+// Acceptance-run fixtures carry a clerk-acceptance-<run> tag and are not logged.
+function isAcceptanceFixture(issue) {
+  let tagged = false;
+  issue.tags.forEach((tag) => {
+    if (String(tag.name || '').startsWith('clerk-acceptance-')) {
+      tagged = true;
+    }
+  });
+  return tagged;
+}
+
 exports.rule = entities.Issue.onChange({
   title: 'Post a Slack message when an issue is resolved',
-  guard: (ctx) => ctx.issue.becomesResolved,
+  guard: (ctx) => ctx.issue.becomesResolved && !isAcceptanceFixture(ctx.issue),
   action: (ctx) => {
     try {
       const issue = ctx.issue;
