@@ -1,7 +1,7 @@
 ---
 galaxy_info:
   author: jpe-ansible
-  description: Create Hub roles from source roles while excluding listed permissions.
+  description: Create YouTrack roles from source roles while excluding listed permissions.
   company: jpe-ansible
   license: Apache-2.0
   min_ansible_version: "2.17"

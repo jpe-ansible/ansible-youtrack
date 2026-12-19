@@ -1,0 +1,62 @@
+---
+- name: Request a page of YouTrack roles
+  block:
+    - name: Request the YouTrack role page
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}/api/roles?fields=id,name&$skip={{ hub_roles_roles_skip }}&$top=100"
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        status_code: [200]
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: hub_roles_roles_page_response
+  rescue:
+    - name: Stop when the YouTrack role page request fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding YouTrack roles failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Stop when a YouTrack role page response is not a list
+  ansible.builtin.assert:
+    that:
+      - hub_roles_roles_page_response.json is defined
+      - hub_roles_roles_page_response.json is sequence
+      - hub_roles_roles_page_response.json is not string
+      - hub_roles_roles_page_response.json is not mapping
+    fail_msg: "Finding YouTrack roles returned a response that is not a list."
+
+- name: Stop when a YouTrack role page contains an invalid role object
+  ansible.builtin.assert:
+    that:
+      - >-
+        hub_roles_roles_page_response.json | select('mapping') | list | length
+        == hub_roles_roles_page_response.json | length
+      - >-
+        hub_roles_roles_page_response.json | selectattr('id', 'defined') | list | length
+        == hub_roles_roles_page_response.json | length
+      - >-
+        hub_roles_roles_page_response.json | selectattr('name', 'defined') | list | length
+        == hub_roles_roles_page_response.json | length
+    fail_msg: "Finding YouTrack roles returned a role without an ID or name."
+
+- name: Keep the rows and offset for the next YouTrack role page
+  ansible.builtin.set_fact:
+    hub_roles_roles_next_rows: "{{ hub_roles_roles_rows + hub_roles_roles_page_response.json }}"
+    hub_roles_roles_next_skip: "{{ hub_roles_roles_skip | int + hub_roles_roles_page_response.json | length }}"
+
+- name: Keep the complete YouTrack role list when the page is short
+  ansible.builtin.set_fact:
+    hub_roles_roles: "{{ hub_roles_roles_next_rows }}"
+  when: hub_roles_roles_page_response.json | length < 100
+
+- name: Read the next YouTrack role page
+  ansible.builtin.include_tasks: read_roles_page.yml
+  when: hub_roles_roles_page_response.json | length == 100
+  vars:
+    hub_roles_roles_rows: "{{ hub_roles_roles_next_rows }}"
+    hub_roles_roles_skip: "{{ hub_roles_roles_next_skip }}"

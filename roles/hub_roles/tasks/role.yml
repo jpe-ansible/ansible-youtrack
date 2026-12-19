@@ -4,176 +4,157 @@
     that:
       - hub_roles_item.name != hub_roles_item.copy_from
     fail_msg: >-
-      Hub role {{ hub_roles_item.name }} cannot be both the source and target role. Choose distinct role names so the
-      source role is never modified.
+      YouTrack role {{ hub_roles_item.name }} cannot be both the source and target role. Choose distinct role names so
+      the source role is never modified.
 
-- name: Find the source Hub role by name
+- name: Read all YouTrack roles
+  ansible.builtin.include_tasks: read_roles_page.yml
+  vars:
+    hub_roles_roles_rows: []
+    hub_roles_roles_skip: 0
+
+- name: Stop when the YouTrack role lookup does not return a list
+  ansible.builtin.assert:
+    that:
+      - hub_roles_roles is sequence
+      - hub_roles_roles is not string
+      - hub_roles_roles is not mapping
+    fail_msg: "Finding YouTrack roles returned a response that is not a list."
+
+- name: Keep the source role with the exact declared name
+  ansible.builtin.set_fact:
+    hub_roles_matching_sources: >-
+      {{ hub_roles_roles | selectattr('name', 'equalto', hub_roles_item.copy_from) | list }}
+
+- name: Stop unless exactly one source YouTrack role has the declared name
+  ansible.builtin.assert:
+    that:
+      - hub_roles_matching_sources | length == 1
+    fail_msg: >-
+      Expected exactly one source YouTrack role named {{ hub_roles_item.copy_from }}; found
+      {{ hub_roles_matching_sources | length }}.
+
+- name: Find the source YouTrack role permissions
   block:
-    - name: Request source roles matching the declared name
+    - name: Request the source role and its permissions
       ansible.builtin.uri:
         url: >-
-          {{ hub_roles_hub_url }}/roles?query=name:%20%7B{{ hub_roles_item.copy_from
-          | urlencode }}%7D&fields=id,key,name,permissions(id,key,name)
+          {{ youtrack_url }}/api/roles/{{ hub_roles_matching_sources[0].id }}?fields=id,name,permissions(id,key,name)
         method: GET
         headers:
           Accept: application/json
           Authorization: "Bearer {{ youtrack_api_key }}"
+        status_code: [200]
         validate_certs: "{{ youtrack_validate_certs | default(true) }}"
         return_content: true
       check_mode: false
       no_log: true
       register: hub_roles_source_response
   rescue:
-    - name: Stop when the source Hub role lookup fails
+    - name: Stop when the source YouTrack role lookup fails
       ansible.builtin.fail:
         msg: >-
-          Finding source Hub role {{ hub_roles_item.copy_from }} failed with HTTP status
+          Finding source YouTrack role {{ hub_roles_item.copy_from }} failed with HTTP status
           {{ ansible_failed_result.status | default('unknown') }}.
 
-- name: Keep the source role list from the response
+- name: Stop when the source role response is not an object
+  ansible.builtin.assert:
+    that:
+      - hub_roles_source_response.json is defined
+      - hub_roles_source_response.json is mapping
+    fail_msg: "Finding source YouTrack role {{ hub_roles_item.copy_from }} returned a response that is not an object."
+
+- name: Keep the source YouTrack role
   ansible.builtin.set_fact:
-    hub_roles_source_list: >-
-      {{ hub_roles_source_response.json.roles | default([])
-         if hub_roles_source_response.json is mapping
-         else hub_roles_source_response.json }}
+    hub_roles_source_role: "{{ hub_roles_source_response.json }}"
 
-- name: Stop when the source role lookup does not return a list
+- name: Stop when the source role response does not include its permission list
   ansible.builtin.assert:
     that:
-      - hub_roles_source_list is sequence
-      - hub_roles_source_list is not string
-      - hub_roles_source_list is not mapping
-    fail_msg: "Finding source Hub role {{ hub_roles_item.copy_from }} returned a response that is not a list."
-
-- name: Keep the source role with the exact declared name
-  ansible.builtin.set_fact:
-    hub_roles_matching_sources: >-
-      {{ hub_roles_source_list | selectattr('name', 'equalto', hub_roles_item.copy_from) | list }}
-
-- name: Stop unless exactly one source Hub role has the declared name
-  ansible.builtin.assert:
-    that:
-      - hub_roles_matching_sources | length == 1
-    fail_msg: >-
-      Expected exactly one source Hub role named {{ hub_roles_item.copy_from }}; found
-      {{ hub_roles_matching_sources | length }}.
-
-- name: Stop when the source role response does not include its permissions
-  ansible.builtin.assert:
-    that:
-      - hub_roles_matching_sources[0].permissions is defined
-      - hub_roles_matching_sources[0].permissions is sequence
-      - hub_roles_matching_sources[0].permissions is not string
-      - hub_roles_matching_sources[0].permissions is not mapping
+      - hub_roles_source_role.id == hub_roles_matching_sources[0].id
+      - hub_roles_source_role.permissions is defined
+      - hub_roles_source_role.permissions is sequence
+      - hub_roles_source_role.permissions is not string
+      - hub_roles_source_role.permissions is not mapping
       - >-
-        hub_roles_matching_sources[0].permissions
-        | selectattr('id', 'defined') | list | length
-        == hub_roles_matching_sources[0].permissions | length
+        hub_roles_source_role.permissions | select('mapping') | list | length
+        == hub_roles_source_role.permissions | length
     fail_msg: >-
-      Source Hub role {{ hub_roles_item.copy_from }} did not return a permission list with IDs.
+      Source YouTrack role {{ hub_roles_item.copy_from }} did not return a permission list of permission objects.
 
-- name: Find the target Hub role by name
+- name: Stop when a source permission is missing its key, ID, or name
+  ansible.builtin.assert:
+    that:
+      - >-
+        hub_roles_source_role.permissions | selectattr('id', 'defined') | list | length
+        == hub_roles_source_role.permissions | length
+      - >-
+        hub_roles_source_role.permissions | selectattr('key', 'defined') | list | length
+        == hub_roles_source_role.permissions | length
+      - >-
+        hub_roles_source_role.permissions | selectattr('name', 'defined') | list | length
+        == hub_roles_source_role.permissions | length
+    fail_msg: >-
+      Source YouTrack role {{ hub_roles_item.copy_from }} returned a permission without its ID, key, or name.
+
+- name: Keep the target role with the exact declared name
+  ansible.builtin.set_fact:
+    hub_roles_matching_targets: >-
+      {{ hub_roles_roles | selectattr('name', 'equalto', hub_roles_item.name) | list }}
+
+- name: Stop when multiple target YouTrack roles have the declared name
+  ansible.builtin.assert:
+    that:
+      - hub_roles_matching_targets | length <= 1
+    fail_msg: >-
+      Expected at most one target YouTrack role named {{ hub_roles_item.name }}; found
+      {{ hub_roles_matching_targets | length }}.
+
+- name: Find the target YouTrack role permissions
+  when: hub_roles_matching_targets | length == 1
   block:
-    - name: Request target roles matching the declared name
+    - name: Request the target role and its permissions
       ansible.builtin.uri:
         url: >-
-          {{ hub_roles_hub_url }}/roles?query=name:%20%7B{{ hub_roles_item.name
-          | urlencode }}%7D&fields=id,key,name,permissions(id,key,name)
+          {{ youtrack_url }}/api/roles/{{ hub_roles_matching_targets[0].id }}?fields=id,name,permissions(id,key,name)
         method: GET
         headers:
           Accept: application/json
           Authorization: "Bearer {{ youtrack_api_key }}"
+        status_code: [200]
         validate_certs: "{{ youtrack_validate_certs | default(true) }}"
         return_content: true
       check_mode: false
       no_log: true
       register: hub_roles_target_response
   rescue:
-    - name: Stop when the target Hub role lookup fails
+    - name: Stop when the target YouTrack role lookup fails
       ansible.builtin.fail:
         msg: >-
-          Finding target Hub role {{ hub_roles_item.name }} failed with HTTP status
+          Finding target YouTrack role {{ hub_roles_item.name }} failed with HTTP status
           {{ ansible_failed_result.status | default('unknown') }}.
 
-- name: Keep the target role list from the response
-  ansible.builtin.set_fact:
-    hub_roles_target_list: >-
-      {{ hub_roles_target_response.json.roles | default([])
-         if hub_roles_target_response.json is mapping
-         else hub_roles_target_response.json }}
-
-- name: Stop when the target role lookup does not return a list
+- name: Stop when the target role response is not an object
   ansible.builtin.assert:
     that:
-      - hub_roles_target_list is sequence
-      - hub_roles_target_list is not string
-      - hub_roles_target_list is not mapping
-    fail_msg: "Finding target Hub role {{ hub_roles_item.name }} returned a response that is not a list."
-
-- name: Keep the target role with the exact declared name
-  ansible.builtin.set_fact:
-    hub_roles_matching_targets: >-
-      {{ hub_roles_target_list | selectattr('name', 'equalto', hub_roles_item.name) | list }}
-
-- name: Stop when multiple target Hub roles have the declared name
-  ansible.builtin.assert:
-    that:
-      - hub_roles_matching_targets | length <= 1
-    fail_msg: >-
-      Expected at most one target Hub role named {{ hub_roles_item.name }}; found
-      {{ hub_roles_matching_targets | length }}.
-
-- name: Create the target Hub role when it is missing
-  when:
-    - hub_roles_matching_targets | length == 0
-    - not ansible_check_mode
-  block:
-    - name: Create the target Hub role
-      ansible.builtin.uri:
-        url: "{{ hub_roles_hub_url }}/roles?fields=id,key,name,permissions(id,key,name)"
-        method: POST
-        headers:
-          Accept: application/json
-          Authorization: "Bearer {{ youtrack_api_key }}"
-        body_format: json
-        body:
-          name: "{{ hub_roles_item.name }}"
-          key: "{{ hub_roles_item.name | lower | replace(' ', '-') }}"
-        status_code: [200]
-        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
-        return_content: true
-      changed_when: true
-      no_log: true
-      register: hub_roles_create_response
-  rescue:
-    - name: Stop when the target Hub role cannot be created
-      ansible.builtin.fail:
-        msg: >-
-          Creating target Hub role {{ hub_roles_item.name }} failed with HTTP status
-          {{ ansible_failed_result.status | default('unknown') }}.
-
-- name: Keep the existing target Hub role
-  ansible.builtin.set_fact:
-    # Hub leaves permissions out of a role that has none.
-    hub_roles_target_role: "{{ {'permissions': []} | combine(hub_roles_matching_targets[0]) }}"
+      - hub_roles_target_response.json is defined
+      - hub_roles_target_response.json is mapping
+    fail_msg: "Finding target YouTrack role {{ hub_roles_item.name }} returned a response that is not an object."
   when: hub_roles_matching_targets | length == 1
 
-- name: Keep the created target Hub role
+- name: Keep the existing target YouTrack role
   ansible.builtin.set_fact:
-    hub_roles_target_role: "{{ {'permissions': []} | combine(hub_roles_create_response.json) }}"
-  when:
-    - hub_roles_matching_targets | length == 0
-    - not ansible_check_mode
+    hub_roles_target_role: "{{ {'permissions': []} | combine(hub_roles_target_response.json) }}"
+  when: hub_roles_matching_targets | length == 1
 
-- name: Model the missing target Hub role in check mode
+- name: Model the missing target YouTrack role
   ansible.builtin.set_fact:
     hub_roles_target_role:
       permissions: []
   when:
     - hub_roles_matching_targets | length == 0
-    - ansible_check_mode
 
-- name: Stop when the target role response does not include its permissions
+- name: Stop when the target role response does not include a permission list
   ansible.builtin.assert:
     that:
       - hub_roles_target_role.permissions is defined
@@ -181,71 +162,295 @@
       - hub_roles_target_role.permissions is not string
       - hub_roles_target_role.permissions is not mapping
       - >-
-        hub_roles_target_role.permissions
-        | selectattr('id', 'defined') | list | length
+        hub_roles_target_role.permissions | select('mapping') | list | length
         == hub_roles_target_role.permissions | length
-    fail_msg: "Target Hub role {{ hub_roles_item.name }} did not return a permission list with IDs."
+    fail_msg: "Target YouTrack role {{ hub_roles_item.name }} did not return a permission list of permission objects."
+  when: hub_roles_matching_targets | length == 1
 
-- name: Stop before writing if the source and target resolve to the same Hub role
+- name: Stop when a target permission is missing its key
+  ansible.builtin.assert:
+    that:
+      - >-
+        hub_roles_target_role.permissions | selectattr('key', 'defined') | list | length
+        == hub_roles_target_role.permissions | length
+    fail_msg: "Target YouTrack role {{ hub_roles_item.name }} returned a permission without its key."
+  when: hub_roles_matching_targets | length == 1
+
+- name: Stop before writing if the source and target resolve to the same YouTrack role
   ansible.builtin.assert:
     that:
       - >-
         hub_roles_target_role.id is not defined
         or hub_roles_target_role.id != hub_roles_matching_sources[0].id
     fail_msg: >-
-      Source Hub role {{ hub_roles_item.copy_from }} and target Hub role {{ hub_roles_item.name }} resolve to the same
-      role. No permission changes were made.
+      Source YouTrack role {{ hub_roles_item.copy_from }} and target YouTrack role {{ hub_roles_item.name }} resolve to
+      the same role. No permission changes were made.
 
 - name: Keep the permissions desired on the target role
   ansible.builtin.set_fact:
     hub_roles_desired_permissions: >-
-      {{ hub_roles_matching_sources[0].permissions
-         | rejectattr('name', 'in', hub_roles_item.deny)
+      {{ hub_roles_source_role.permissions
          | rejectattr('key', 'in', hub_roles_item.deny)
+         | rejectattr('name', 'in', hub_roles_item.deny)
+         | rejectattr('id', 'in', hub_roles_item.deny)
          | list }}
-    hub_roles_target_permission_ids: "{{ hub_roles_target_role.permissions | map(attribute='id') | list }}"
+    hub_roles_desired_permission_keys: >-
+      {{ hub_roles_source_role.permissions
+         | rejectattr('key', 'in', hub_roles_item.deny)
+         | rejectattr('name', 'in', hub_roles_item.deny)
+         | rejectattr('id', 'in', hub_roles_item.deny)
+         | map(attribute='key') | list }}
 
-- name: Find desired permissions missing from the target role
+- name: Reset the denied permissions already stored on the target role
   ansible.builtin.set_fact:
-    hub_roles_missing_permissions: >-
-      {{ hub_roles_desired_permissions
-         | rejectattr('id', 'in', hub_roles_target_permission_ids)
-         | list }}
-    hub_roles_desired_permission_ids: "{{ hub_roles_desired_permissions | map(attribute='id') | list }}"
+    hub_roles_target_denied_permission_keys: []
 
-- name: Find target permissions that are not desired
+- name: Keep denied permission keys already stored on the target role
   ansible.builtin.set_fact:
-    hub_roles_extra_permissions: >-
+    hub_roles_target_denied_permission_keys: >-
+      {{ hub_roles_target_denied_permission_keys
+         + [hub_roles_permission.key | default(hub_roles_permission.id | default(hub_roles_permission.name))] }}
+  loop: "{{ hub_roles_target_role.permissions }}"
+  loop_control:
+    loop_var: hub_roles_permission
+    label: "{{ hub_roles_permission.key | default(hub_roles_permission.id | default(hub_roles_permission.name)) }}"
+  when: >-
+    (hub_roles_permission.key | default(none)) in hub_roles_item.deny
+    or (hub_roles_permission.id | default(none)) in hub_roles_item.deny
+    or (hub_roles_permission.name | default(none)) in hub_roles_item.deny
+
+# The source role already holds every permission YouTrack implies for its keys, so any other
+# non-denied key on the target is drift.
+- name: Keep the target permission keys that are not denied
+  ansible.builtin.set_fact:
+    hub_roles_target_kept_permission_keys: >-
       {{ hub_roles_target_role.permissions
-         | rejectattr('id', 'in', hub_roles_desired_permission_ids)
-         | list }}
+         | rejectattr('key', 'in', hub_roles_item.deny)
+         | rejectattr('name', 'in', hub_roles_item.deny)
+         | rejectattr('id', 'in', hub_roles_item.deny)
+         | map(attribute='key') | list }}
 
-- name: Report the Hub role changes in check mode
+- name: Reset the YouTrack permission request body
+  ansible.builtin.set_fact:
+    hub_roles_desired_permission_objects: []
+
+- name: Add each desired YouTrack permission key to the request body
+  ansible.builtin.set_fact:
+    hub_roles_desired_permission_objects: >-
+      {{ hub_roles_desired_permission_objects | default([]) + [{'id': hub_roles_permission.key}] }}
+  loop: "{{ hub_roles_desired_permissions }}"
+  loop_control:
+    loop_var: hub_roles_permission
+    label: "{{ hub_roles_permission.key }}"
+
+- name: Keep the target permission change state
+  ansible.builtin.set_fact:
+    hub_roles_permissions_changed: >-
+      {{ (hub_roles_target_kept_permission_keys | sort) != (hub_roles_desired_permission_keys | sort)
+         or hub_roles_target_denied_permission_keys | length > 0 }}
+
+- name: Report the YouTrack role changes in check mode
   ansible.builtin.debug:
     msg: >-
-      Would {{ 'create and synchronize' if hub_roles_matching_targets | length == 0 else 'synchronize' }}
-      target Hub role {{ hub_roles_item.name }}: add {{ hub_roles_missing_permissions | length }} permissions and
-      remove {{ hub_roles_extra_permissions | length }} permissions.
+      Would {{ 'create' if hub_roles_matching_targets | length == 0 else 'synchronize' }}
+      target YouTrack role {{ hub_roles_item.name }} with {{ hub_roles_desired_permissions | length }} permissions.
   changed_when: true
   when:
     - ansible_check_mode
+    - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed
+
+- name: Create the target YouTrack role when it is missing
+  when:
+    - hub_roles_matching_targets | length == 0
+    - not ansible_check_mode
+  block:
+    - name: Create the target YouTrack role with its permissions
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}/api/roles?fields=id,name"
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        body_format: json
+        body:
+          name: "{{ hub_roles_item.name }}"
+          permissions: "{{ hub_roles_desired_permission_objects | default([]) }}"
+        status_code: [200]
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      changed_when: true
+      no_log: true
+      register: hub_roles_create_response
+  rescue:
+    - name: Stop when the target YouTrack role cannot be created
+      ansible.builtin.fail:
+        msg: >-
+          Creating target YouTrack role {{ hub_roles_item.name }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Stop when creating the target role did not return a role ID
+  ansible.builtin.assert:
+    that:
+      - hub_roles_create_response.json is defined
+      - hub_roles_create_response.json is mapping
+      - hub_roles_create_response.json.id is defined
+    fail_msg: "Creating target YouTrack role {{ hub_roles_item.name }} did not return a role ID."
+  when: hub_roles_matching_targets | length == 0 and not ansible_check_mode
+
+- name: Synchronize permissions on the existing target YouTrack role
+  when:
+    - hub_roles_matching_targets | length == 1
+    - hub_roles_permissions_changed
+    - not ansible_check_mode
+  block:
+    - name: Replace the target YouTrack role permissions
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}/api/roles/{{ hub_roles_target_role.id }}?fields=id,name"
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        body_format: json
+        body:
+          permissions: "{{ hub_roles_desired_permission_objects | default([]) }}"
+        status_code: [200]
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      changed_when: true
+      no_log: true
+  rescue:
+    - name: Stop when target YouTrack role permissions cannot be synchronized
+      ansible.builtin.fail:
+        msg: >-
+          Synchronizing permissions on target YouTrack role {{ hub_roles_item.name }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the role ID to read back after a permission write
+  ansible.builtin.set_fact:
+    hub_roles_readback_id: >-
+      {{ hub_roles_create_response.json.id if hub_roles_matching_targets | length == 0 else hub_roles_target_role.id }}
+  when:
+    - not ansible_check_mode
+    - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed
+
+- name: Read back the YouTrack role after a permission write
+  when:
+    - not ansible_check_mode
+    - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed
+  block:
+    - name: Request the written role and its permissions
+      ansible.builtin.uri:
+        url: >-
+          {{ youtrack_url }}/api/roles/{{ hub_roles_readback_id }}?fields=id,name,permissions(id,key,name)
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        status_code: [200]
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: hub_roles_readback_response
+  rescue:
+    - name: Stop when the written YouTrack role cannot be read back
+      ansible.builtin.fail:
+        msg: >-
+          Reading back target YouTrack role {{ hub_roles_item.name }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Stop when the role readback response is not an object
+  ansible.builtin.assert:
+    that:
+      - hub_roles_readback_response.json is defined
+      - hub_roles_readback_response.json is mapping
+    fail_msg: "Reading back target YouTrack role {{ hub_roles_item.name }} returned a response that is not an object."
+  when:
+    - not ansible_check_mode
+    - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed
+
+- name: Stop when the readback does not include a permission list
+  ansible.builtin.assert:
+    that:
+      - hub_roles_readback_response.json.id == hub_roles_readback_id
+      - hub_roles_readback_response.json.permissions is defined
+      - hub_roles_readback_response.json.permissions is sequence
+      - hub_roles_readback_response.json.permissions is not string
+      - hub_roles_readback_response.json.permissions is not mapping
+      - >-
+        hub_roles_readback_response.json.permissions | select('mapping') | list | length
+        == hub_roles_readback_response.json.permissions | length
+    fail_msg: "Reading back target YouTrack role {{ hub_roles_item.name }} did not return a permission list."
+  when:
+    - not ansible_check_mode
+    - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed
+
+- name: Stop when a readback permission is missing its key
+  ansible.builtin.assert:
+    that:
+      - >-
+        hub_roles_readback_response.json.permissions | selectattr('key', 'defined') | list | length
+        == hub_roles_readback_response.json.permissions | length
+    fail_msg: "Reading back target YouTrack role {{ hub_roles_item.name }} returned a permission without its key."
+  when:
+    - not ansible_check_mode
+    - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed
+
+- name: Reset denied permission keys found in the readback
+  ansible.builtin.set_fact:
+    hub_roles_readback_denied_permission_keys: []
+  when:
+    - not ansible_check_mode
+    - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed
+
+- name: Keep denied permission keys found in the readback
+  ansible.builtin.set_fact:
+    hub_roles_readback_denied_permission_keys: >-
+      {{ hub_roles_readback_denied_permission_keys
+         + [hub_roles_permission.key | default(hub_roles_permission.id | default(hub_roles_permission.name))] }}
+  loop: "{{ hub_roles_readback_response.json.permissions }}"
+  loop_control:
+    loop_var: hub_roles_permission
+    label: "{{ hub_roles_permission.key | default(hub_roles_permission.id | default(hub_roles_permission.name)) }}"
+  when:
+    - not ansible_check_mode
+    - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed
     - >-
-      hub_roles_matching_targets | length == 0
-      or hub_roles_missing_permissions | length > 0
-      or hub_roles_extra_permissions | length > 0
+      (hub_roles_permission.key | default(none)) in hub_roles_item.deny
+      or (hub_roles_permission.id | default(none)) in hub_roles_item.deny
+      or (hub_roles_permission.name | default(none)) in hub_roles_item.deny
 
-- name: Add desired permissions missing from the target role
-  ansible.builtin.include_tasks: add_permission.yml
-  loop: "{{ hub_roles_missing_permissions }}"
-  loop_control:
-    loop_var: hub_roles_permission
-    label: "{{ hub_roles_permission.name }}"
-  when: not ansible_check_mode
+- name: Stop when the stored YouTrack role still contains denied permission keys
+  ansible.builtin.assert:
+    that:
+      - hub_roles_readback_denied_permission_keys | length == 0
+    fail_msg: >-
+      Target YouTrack role {{ hub_roles_item.name }} still contains denied permission keys:
+      {{ hub_roles_readback_denied_permission_keys | join(', ') }}.
+  when:
+    - not ansible_check_mode
+    - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed
 
-- name: Remove target permissions that are not desired
-  ansible.builtin.include_tasks: remove_permission.yml
-  loop: "{{ hub_roles_extra_permissions }}"
-  loop_control:
-    loop_var: hub_roles_permission
-    label: "{{ hub_roles_permission.name }}"
-  when: not ansible_check_mode
+- name: Keep every non-denied permission key found in the readback
+  ansible.builtin.set_fact:
+    hub_roles_readback_kept_permission_keys: >-
+      {{ hub_roles_readback_response.json.permissions
+         | rejectattr('key', 'in', hub_roles_item.deny)
+         | rejectattr('name', 'in', hub_roles_item.deny)
+         | rejectattr('id', 'in', hub_roles_item.deny)
+         | map(attribute='key') | list }}
+  when:
+    - not ansible_check_mode
+    - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed
+
+- name: Stop when the readback does not match the requested permission keys
+  ansible.builtin.assert:
+    that:
+      - (hub_roles_readback_kept_permission_keys | sort) == (hub_roles_desired_permission_keys | sort)
+    fail_msg: >-
+      Target YouTrack role {{ hub_roles_item.name }} does not hold exactly the requested permission keys.
+      Expected: {{ hub_roles_desired_permission_keys | sort | join(', ') }}.
+      Found: {{ hub_roles_readback_kept_permission_keys | sort | join(', ') }}.
+  when:
+    - not ansible_check_mode
+    - hub_roles_matching_targets | length == 0 or hub_roles_permissions_changed

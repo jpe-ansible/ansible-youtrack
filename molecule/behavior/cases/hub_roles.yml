@@ -1,47 +1,94 @@
 ---
-- name: Case hub_roles - create a target role with source permissions minus denied permissions
+- name: Case hub_roles - copy YouTrack service permissions from Contributor
   block:
     - name: Reset the stub
       ansible.builtin.include_tasks: ../tasks/stub_reset.yml
-    - name: Load the source role and missing target mappings
+    - name: Load the role list and per-role permission mappings
       ansible.builtin.set_fact:
         stub_mappings:
           - request:
               method: GET
-              urlPath: /hub/api/rest/roles
-              queryParameters:
-                query: {equalTo: "name: {Agent}"}
+              urlPath: /api/roles
             response:
               status: 200
               headers: "{{ stub_json }}"
               jsonBody:
-                roles:
-                  - id: source-role
-                    key: agent
-                    name: Agent
-                    permissions:
-                      - {id: permission-create, key: CreateIssue, name: Create Issue}
-                      - {id: permission-delete, key: DeleteIssue, name: Delete Issue}
-                      - {id: permission-read, key: ReadIssue, name: Read Issue}
-          - request:
-              method: GET
-              urlPath: /hub/api/rest/roles
-              queryParameters:
-                query: {equalTo: "name: {Automation Accounts}"}
+                - {id: source-role, name: Contributor}
+          - request: {method: GET, urlPath: /api/roles/source-role}
             response:
               status: 200
               headers: "{{ stub_json }}"
-              jsonBody: {roles: []}
-          - request: {method: POST, urlPath: /hub/api/rest/roles}
+              jsonBody:
+                id: source-role
+                name: Contributor
+                permissions:
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-update, key: JetBrains.YouTrack.UPDATE_ISSUE, name: Update Issue}
+                  - {id: permission-comment, key: JetBrains.YouTrack.CREATE_COMMENT, name: Create Comment}
+                  - {id: permission-link, key: JetBrains.YouTrack.LINK_ISSUE, name: Link Issue}
+                  - {id: permission-work-item, key: JetBrains.YouTrack.CREATE_WORK_ITEM, name: Create Work Item}
+                  - {id: permission-delete-issue, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+                  - {id: permission-delete-comment, key: JetBrains.YouTrack.DELETE_COMMENT, name: Delete Comment}
+                  - id: permission-delete-attachment
+                    key: JetBrains.YouTrack.DELETE_ATTACHMENT_ISSUE
+                    name: Delete Attachment
+                  - id: permission-create-attachment
+                    key: JetBrains.YouTrack.CREATE_ATTACHMENT_ISSUE
+                    name: Create Attachment
+                  - id: permission-create-article-comment
+                    key: JetBrains.YouTrack.CREATE_ARTICLE_COMMENT
+                    name: Create Article Comment
+                  - id: permission-create-article
+                    key: JetBrains.YouTrack.CREATE_ARTICLE
+                    name: Create Article
+                  - id: jetbrains.jetpass.project-read-basic
+                    key: jetbrains.jetpass.project-read-basic
+                    name: Read Project Basic
+                  - id: jetbrains.jetpass.profile-updateSelf
+                    key: jetbrains.jetpass.profile-updateSelf
+                    name: Update Own Profile
+                  - id: jetbrains.jetpass.user-read-basic
+                    key: jetbrains.jetpass.user-read-basic
+                    name: Read User Basic
+                  - {id: jetbrains.jetpass.user-read, key: jetbrains.jetpass.user-read, name: Read User}
+          - request: {method: POST, urlPath: /api/roles}
             response:
               status: 200
               headers: "{{ stub_json }}"
               jsonBody:
                 id: target-role
-                key: automation-accounts
-                name: Automation Accounts
-          - request: {method: POST, urlPath: /hub/api/rest/roles/target-role/permissions}
-            response: {status: 200, headers: "{{ stub_json }}", jsonBody: {}}
+                name: Agent Writer
+          - request: {method: GET, urlPath: /api/roles/target-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Agent Writer
+                permissions:
+                  - {id: JetBrains.YouTrack.READ_ISSUE, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+                  - {id: JetBrains.YouTrack.CREATE_ISSUE, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: JetBrains.YouTrack.UPDATE_ISSUE, key: JetBrains.YouTrack.UPDATE_ISSUE, name: Update Issue}
+                  - id: JetBrains.YouTrack.CREATE_COMMENT
+                    key: JetBrains.YouTrack.CREATE_COMMENT
+                    name: Create Comment
+                  - id: JetBrains.YouTrack.LINK_ISSUE
+                    key: JetBrains.YouTrack.LINK_ISSUE
+                    name: Link Issue
+                  - id: JetBrains.YouTrack.CREATE_WORK_ITEM
+                    key: JetBrains.YouTrack.CREATE_WORK_ITEM
+                    name: Create Work Item
+                  - id: jetbrains.jetpass.project-read-basic
+                    key: jetbrains.jetpass.project-read-basic
+                    name: Read Project Basic
+                  - id: jetbrains.jetpass.profile-updateSelf
+                    key: jetbrains.jetpass.profile-updateSelf
+                    name: Update Own Profile
+                  - id: jetbrains.jetpass.user-read-basic
+                    key: jetbrains.jetpass.user-read-basic
+                    name: Read User Basic
+                  - {id: jetbrains.jetpass.user-read, key: jetbrains.jetpass.user-read, name: Read User}
       no_log: true
     - name: Load the stub mappings
       ansible.builtin.include_tasks: ../tasks/stub_load.yml
@@ -52,8 +99,10 @@
           - "{{ playbook_dir }}/run_hub_roles.yml"
           - --extra-vars
           - >-
-            {{ {'hub_roles': [{'name': 'Automation Accounts', 'copy_from': 'Agent',
-            'deny': ['Delete Issue']}]} | to_json }}
+            {{ {'hub_roles': [{'name': 'Agent Writer', 'copy_from': 'Contributor',
+            'deny': ['JetBrains.YouTrack.DELETE_ISSUE', 'JetBrains.YouTrack.DELETE_COMMENT',
+            'JetBrains.YouTrack.DELETE_ATTACHMENT_ISSUE', 'JetBrains.YouTrack.CREATE_ATTACHMENT_ISSUE',
+            'JetBrains.YouTrack.CREATE_ARTICLE_COMMENT', 'JetBrains.YouTrack.CREATE_ARTICLE']}]} | to_json }}
       environment:
         ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
         YTC_TEST_URL: "{{ youtrack_url }}"
@@ -63,35 +112,38 @@
       register: hub_roles_create_run
     - name: Read the journal
       ansible.builtin.include_tasks: ../tasks/stub_journal.yml
-    - name: Assert the exact target creation and non-denied permission additions
+    - name: Assert YouTrack permissions are copied and only the denied permissions are excluded
       ansible.builtin.assert:
         that:
           - hub_roles_create_run.rc == 0
-          - hub_roles_create_run.stdout is search('changed=3([^0-9]|$)')
+          - hub_roles_create_run.stdout is search('changed=1([^0-9]|$)')
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
-            == ['GET', 'GET', 'POST', 'POST', 'POST']
+            == ['GET', 'GET', 'POST', 'GET']
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
-            == ['/hub/api/rest/roles?query=name:%20%7BAgent%7D&fields=id,key,name,permissions(id,key,name)',
-                '/hub/api/rest/roles?query=name:%20%7BAutomation%20Accounts%7D&fields=id,key,name,permissions(id,key,name)',
-                '/hub/api/rest/roles?fields=id,key,name,permissions(id,key,name)',
-                '/hub/api/rest/roles/target-role/permissions',
-                '/hub/api/rest/roles/target-role/permissions']
+            == ['/api/roles?fields=id,name&$skip=0&$top=100',
+                '/api/roles/source-role?fields=id,name,permissions(id,key,name)',
+                '/api/roles?fields=id,name',
+                '/api/roles/target-role?fields=id,name,permissions(id,key,name)']
           - >-
             ((stub_journal_response.json.requests | reverse | list)[2].request.body | from_json)
-            == {'name': 'Automation Accounts', 'key': 'automation-accounts'}
-          - >-
-            ((stub_journal_response.json.requests | reverse | list)[3:5]
-             | map(attribute='request.body') | map('from_json') | list)
-            == [{'id': 'permission-create'}, {'id': 'permission-read'}]
-          - stub_writes | map(attribute='request.url') | list
-            == ['/hub/api/rest/roles?fields=id,key,name,permissions(id,key,name)',
-                '/hub/api/rest/roles/target-role/permissions',
-                '/hub/api/rest/roles/target-role/permissions']
+            == {'name': 'Agent Writer', 'permissions': [
+                {'id': 'JetBrains.YouTrack.READ_ISSUE'},
+                {'id': 'JetBrains.YouTrack.CREATE_ISSUE'},
+                {'id': 'JetBrains.YouTrack.UPDATE_ISSUE'},
+                {'id': 'JetBrains.YouTrack.CREATE_COMMENT'},
+                {'id': 'JetBrains.YouTrack.LINK_ISSUE'},
+                {'id': 'JetBrains.YouTrack.CREATE_WORK_ITEM'},
+                {'id': 'jetbrains.jetpass.project-read-basic'},
+                {'id': 'jetbrains.jetpass.profile-updateSelf'},
+                {'id': 'jetbrains.jetpass.user-read-basic'},
+                {'id': 'jetbrains.jetpass.user-read'}]}
+          - stub_writes | map(attribute='request.url') | list == ['/api/roles?fields=id,name']
           - stub_writes | selectattr('request.url', 'search', 'source-role') | list | length == 0
         fail_msg: >-
-          The create case did not write only the target role with the source permissions minus denied permissions.
+          The create case did not copy the YouTrack permissions from Contributor while excluding
+          only denied permissions.
       no_log: true
 
 - name: Case hub_roles - a second run reports no change
@@ -101,39 +153,36 @@
     - name: Load the source and synchronized target role mappings
       ansible.builtin.set_fact:
         stub_mappings:
-          - request:
-              method: GET
-              urlPath: /hub/api/rest/roles
-              queryParameters:
-                query: {equalTo: "name: {Agent}"}
+          - request: {method: GET, urlPath: /api/roles}
             response:
               status: 200
               headers: "{{ stub_json }}"
               jsonBody:
-                roles:
-                  - id: source-role
-                    key: agent
-                    name: Agent
-                    permissions:
-                      - {id: permission-create, key: CreateIssue, name: Create Issue}
-                      - {id: permission-delete, key: DeleteIssue, name: Delete Issue}
-                      - {id: permission-read, key: ReadIssue, name: Read Issue}
-          - request:
-              method: GET
-              urlPath: /hub/api/rest/roles
-              queryParameters:
-                query: {equalTo: "name: {Automation Accounts}"}
+                - {id: source-role, name: Agent}
+                - {id: target-role, name: Automation Accounts}
+          - request: {method: GET, urlPath: /api/roles/source-role}
             response:
               status: 200
               headers: "{{ stub_json }}"
               jsonBody:
-                roles:
-                  - id: target-role
-                    key: automation-accounts
-                    name: Automation Accounts
-                    permissions:
-                      - {id: permission-create, key: CreateIssue, name: Create Issue}
-                      - {id: permission-read, key: ReadIssue, name: Read Issue}
+                id: source-role
+                name: Agent
+                permissions:
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-delete, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+                  - {id: permission-project, key: JetBrains.YouTrack.READ_PROJECT_BASIC, name: Read Project Basic}
+          - request: {method: GET, urlPath: /api/roles/target-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Automation Accounts
+                permissions:
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+                  - {id: permission-project, key: JetBrains.YouTrack.READ_PROJECT_BASIC, name: Read Project Basic}
       no_log: true
     - name: Load the stub mappings
       ansible.builtin.include_tasks: ../tasks/stub_load.yml
@@ -162,9 +211,9 @@
           - hub_roles_second_run.stdout is search('changed=0([^0-9]|$)')
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
-            == ['GET', 'GET']
+            == ['GET', 'GET', 'GET']
           - stub_writes | length == 0
-        fail_msg: "An unchanged target Hub role caused a write or reported a change."
+        fail_msg: "An unchanged YouTrack role caused a write or reported a change."
 
 - name: Case hub_roles - synchronize an existing target role without changing the source
   block:
@@ -173,46 +222,62 @@
     - name: Load source and target roles with missing and extra permissions
       ansible.builtin.set_fact:
         stub_mappings:
-          - request:
-              method: GET
-              urlPath: /hub/api/rest/roles
-              queryParameters:
-                query: {equalTo: "name: {Agent}"}
+          - request: {method: GET, urlPath: /api/roles}
             response:
               status: 200
               headers: "{{ stub_json }}"
               jsonBody:
-                roles:
-                  - id: source-role
-                    key: agent
-                    name: Agent
-                    permissions:
-                      - {id: permission-create, key: CreateIssue, name: Create Issue}
-                      - {id: permission-delete, key: DeleteIssue, name: Delete Issue}
-                      - {id: permission-read, key: ReadIssue, name: Read Issue}
-          - request:
-              method: GET
-              urlPath: /hub/api/rest/roles
-              queryParameters:
-                query: {equalTo: "name: {Automation Accounts}"}
+                - {id: source-role, name: Agent}
+                - {id: target-role, name: Automation Accounts}
+          - request: {method: GET, urlPath: /api/roles/source-role}
             response:
               status: 200
               headers: "{{ stub_json }}"
               jsonBody:
-                roles:
-                  - id: target-role
-                    key: automation-accounts
-                    name: Automation Accounts
-                    permissions:
-                      - {id: permission-create, key: CreateIssue, name: Create Issue}
-                      - {id: permission-delete, key: DeleteIssue, name: Delete Issue}
-                      - {id: permission-legacy, key: Legacy, name: Legacy Permission}
-          - request: {method: POST, urlPath: /hub/api/rest/roles/target-role/permissions}
-            response: {status: 200, headers: "{{ stub_json }}", jsonBody: {}}
-          - request: {method: DELETE, urlPath: /hub/api/rest/roles/target-role/permissions/permission-delete}
-            response: {status: 200}
-          - request: {method: DELETE, urlPath: /hub/api/rest/roles/target-role/permissions/permission-legacy}
-            response: {status: 200}
+                id: source-role
+                name: Agent
+                permissions:
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-delete, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+          - request: {method: GET, urlPath: /api/roles/target-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Automation Accounts
+                permissions:
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-delete, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+                  - {id: permission-legacy, key: Legacy, name: Legacy Permission}
+            scenarioName: hubRoleSynchronize
+            requiredScenarioState: Started
+          - request: {method: POST, urlPath: /api/roles/target-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Automation Accounts
+                permissions:
+                  - {id: JetBrains.YouTrack.CREATE_ISSUE}
+                  - {id: JetBrains.YouTrack.READ_ISSUE}
+            scenarioName: hubRoleSynchronize
+            requiredScenarioState: Started
+            newScenarioState: updated
+          - request: {method: GET, urlPath: /api/roles/target-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Automation Accounts
+                permissions:
+                  - {id: JetBrains.YouTrack.CREATE_ISSUE, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: JetBrains.YouTrack.READ_ISSUE, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+            scenarioName: hubRoleSynchronize
+            requiredScenarioState: updated
       no_log: true
     - name: Load the stub mappings
       ansible.builtin.include_tasks: ../tasks/stub_load.yml
@@ -238,26 +303,387 @@
       ansible.builtin.assert:
         that:
           - hub_roles_sync_run.rc == 0
-          - hub_roles_sync_run.stdout is search('changed=3([^0-9]|$)')
+          - hub_roles_sync_run.stdout is search('changed=1([^0-9]|$)')
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
-            == ['GET', 'GET', 'POST', 'DELETE', 'DELETE']
+            == ['GET', 'GET', 'GET', 'POST', 'GET']
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
-            == ['/hub/api/rest/roles?query=name:%20%7BAgent%7D&fields=id,key,name,permissions(id,key,name)',
-                '/hub/api/rest/roles?query=name:%20%7BAutomation%20Accounts%7D&fields=id,key,name,permissions(id,key,name)',
-                '/hub/api/rest/roles/target-role/permissions',
-                '/hub/api/rest/roles/target-role/permissions/permission-delete',
-                '/hub/api/rest/roles/target-role/permissions/permission-legacy']
+            == ['/api/roles?fields=id,name&$skip=0&$top=100',
+                '/api/roles/source-role?fields=id,name,permissions(id,key,name)',
+                '/api/roles/target-role?fields=id,name,permissions(id,key,name)',
+                '/api/roles/target-role?fields=id,name',
+                '/api/roles/target-role?fields=id,name,permissions(id,key,name)']
           - >-
-            ((stub_journal_response.json.requests | reverse | list)[2].request.body | from_json)
-            == {'id': 'permission-read'}
+            ((stub_journal_response.json.requests | reverse | list)[3].request.body | from_json)
+            == {'permissions': [
+                {'id': 'JetBrains.YouTrack.CREATE_ISSUE'},
+                {'id': 'JetBrains.YouTrack.READ_ISSUE'}]}
           - stub_writes | map(attribute='request.url') | list
-            == ['/hub/api/rest/roles/target-role/permissions',
-                '/hub/api/rest/roles/target-role/permissions/permission-delete',
-                '/hub/api/rest/roles/target-role/permissions/permission-legacy']
+            == ['/api/roles/target-role?fields=id,name']
           - stub_writes | selectattr('request.url', 'search', 'source-role') | list | length == 0
         fail_msg: "The synchronization case changed the source role or left undesired target permissions."
+      no_log: true
+
+- name: Case hub_roles - an unrelated extra permission on the target is drift
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load a target role whose only drift is an unrelated extra permission
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /api/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - {id: source-role, name: Agent}
+                - {id: target-role, name: Automation Accounts}
+          - request: {method: GET, urlPath: /api/roles/source-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: source-role
+                name: Agent
+                permissions:
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-delete, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+          - request: {method: GET, urlPath: /api/roles/target-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Automation Accounts
+                permissions:
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+                  - {id: permission-legacy, key: Legacy, name: Legacy Permission}
+            scenarioName: hubRoleExtraDrift
+            requiredScenarioState: Started
+          - request: {method: POST, urlPath: /api/roles/target-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Automation Accounts
+                permissions:
+                  - {id: JetBrains.YouTrack.CREATE_ISSUE}
+                  - {id: JetBrains.YouTrack.READ_ISSUE}
+            scenarioName: hubRoleExtraDrift
+            requiredScenarioState: Started
+            newScenarioState: updated
+          - request: {method: GET, urlPath: /api/roles/target-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Automation Accounts
+                permissions:
+                  - {id: JetBrains.YouTrack.CREATE_ISSUE, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: JetBrains.YouTrack.READ_ISSUE, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+            scenarioName: hubRoleExtraDrift
+            requiredScenarioState: updated
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the hub_roles role
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_hub_roles.yml"
+          - --extra-vars
+          - >-
+            {{ {'hub_roles': [{'name': 'Automation Accounts', 'copy_from': 'Agent',
+            'deny': ['Delete Issue']}]} | to_json }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      register: hub_roles_extra_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the extra permission is removed by one write
+      ansible.builtin.assert:
+        that:
+          - hub_roles_extra_run.rc == 0
+          - hub_roles_extra_run.stdout is search('changed=1([^0-9]|$)')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'GET', 'POST', 'GET']
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
+            == ['/api/roles?fields=id,name&$skip=0&$top=100',
+                '/api/roles/source-role?fields=id,name,permissions(id,key,name)',
+                '/api/roles/target-role?fields=id,name,permissions(id,key,name)',
+                '/api/roles/target-role?fields=id,name',
+                '/api/roles/target-role?fields=id,name,permissions(id,key,name)']
+          - >-
+            ((stub_journal_response.json.requests | reverse | list)[3].request.body | from_json)
+            == {'permissions': [
+                {'id': 'JetBrains.YouTrack.CREATE_ISSUE'},
+                {'id': 'JetBrains.YouTrack.READ_ISSUE'}]}
+          - stub_writes | map(attribute='request.url') | list
+            == ['/api/roles/target-role?fields=id,name']
+          - stub_writes | selectattr('request.url', 'search', 'source-role') | list | length == 0
+        fail_msg: "An unrelated extra permission on the target was not removed."
+      no_log: true
+
+- name: Case hub_roles - fail when a denied permission remains after a write
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings that return a denied permission in the created role
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /api/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - {id: source-role, name: Agent}
+          - request: {method: GET, urlPath: /api/roles/source-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: source-role
+                name: Agent
+                permissions:
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-delete, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+          - request: {method: POST, urlPath: /api/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Automation Accounts
+          - request: {method: GET, urlPath: /api/roles/target-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Automation Accounts
+                permissions:
+                  - {id: JetBrains.YouTrack.CREATE_ISSUE, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: JetBrains.YouTrack.DELETE_ISSUE, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run hub_roles and retain the denied-permission failure
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_hub_roles.yml"
+          - --extra-vars
+          - >-
+            {{ {'hub_roles': [{'name': 'Automation Accounts', 'copy_from': 'Agent',
+            'deny': ['JetBrains.YouTrack.DELETE_ISSUE']}]} | to_json }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      failed_when: false
+      register: hub_roles_denied_readback_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the denied key is reported after the role is read back
+      ansible.builtin.assert:
+        that:
+          - hub_roles_denied_readback_run.rc != 0
+          - >-
+            (hub_roles_denied_readback_run.stdout ~ hub_roles_denied_readback_run.stderr)
+            is search('still contains denied permission keys: JetBrains.YouTrack.DELETE_ISSUE')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'POST', 'GET']
+          - stub_writes | map(attribute='request.url') | list == ['/api/roles?fields=id,name']
+        fail_msg: "A denied YouTrack permission remained stored without a clear failure."
+      no_log: true
+
+- name: Case hub_roles - fail when an unrelated permission remains after a write
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings that return an unrelated permission in the created role
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /api/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - {id: source-role, name: Agent}
+          - request: {method: GET, urlPath: /api/roles/source-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: source-role
+                name: Agent
+                permissions:
+                  - {id: permission-create, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: permission-delete, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+          - request: {method: POST, urlPath: /api/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Automation Accounts
+          - request: {method: GET, urlPath: /api/roles/target-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Automation Accounts
+                permissions:
+                  - {id: JetBrains.YouTrack.CREATE_ISSUE, key: JetBrains.YouTrack.CREATE_ISSUE, name: Create Issue}
+                  - {id: Legacy, key: Legacy, name: Legacy Permission}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run hub_roles and retain the unrelated-permission failure
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_hub_roles.yml"
+          - --extra-vars
+          - >-
+            {{ {'hub_roles': [{'name': 'Automation Accounts', 'copy_from': 'Agent',
+            'deny': ['JetBrains.YouTrack.DELETE_ISSUE']}]} | to_json }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      failed_when: false
+      register: hub_roles_extra_readback_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the unrelated key is reported after the role is read back
+      ansible.builtin.assert:
+        that:
+          - hub_roles_extra_readback_run.rc != 0
+          - >-
+            (hub_roles_extra_readback_run.stdout ~ hub_roles_extra_readback_run.stderr)
+            is search('does not hold exactly the requested permission keys')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'POST', 'GET']
+          - stub_writes | map(attribute='request.url') | list == ['/api/roles?fields=id,name']
+        fail_msg: "An unrelated YouTrack permission remained stored without a clear failure."
+      no_log: true
+
+- name: Case hub_roles - a pagination HTTP error has a clear message
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load a failing role list response
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /api/roles}
+            response:
+              status: 503
+              headers: "{{ stub_json }}"
+              jsonBody: {message: unavailable}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run hub_roles and retain the pagination failure
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_hub_roles.yml"
+          - --extra-vars
+          - >-
+            {{ {'hub_roles': [{'name': 'Automation Accounts', 'copy_from': 'Agent', 'deny': []}]} | to_json }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      failed_when: false
+      register: hub_roles_page_failure_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the pagination HTTP status is reported without a write
+      ansible.builtin.assert:
+        that:
+          - hub_roles_page_failure_run.rc != 0
+          - >-
+            (hub_roles_page_failure_run.stdout ~ hub_roles_page_failure_run.stderr)
+            is search('Finding YouTrack roles failed with HTTP status 503')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list) == ['GET']
+          - stub_writes | length == 0
+        fail_msg: "A failed YouTrack role page did not report its HTTP status before writing."
+      no_log: true
+
+- name: Case hub_roles - malformed source JSON fails before dereferencing it
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load a source response with the wrong JSON shape
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /api/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - {id: source-role, name: Agent}
+          - request: {method: GET, urlPath: /api/roles/source-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: []
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run hub_roles and retain the malformed-source failure
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_hub_roles.yml"
+          - --extra-vars
+          - >-
+            {{ {'hub_roles': [{'name': 'Automation Accounts', 'copy_from': 'Agent', 'deny': []}]} | to_json }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      failed_when: false
+      register: hub_roles_bad_source_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the malformed source object has a readable shape error
+      ansible.builtin.assert:
+        that:
+          - hub_roles_bad_source_run.rc != 0
+          - >-
+            (hub_roles_bad_source_run.stdout ~ hub_roles_bad_source_run.stderr)
+            is search('Finding source YouTrack role Agent returned a response that is not an object')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET']
+          - stub_writes | length == 0
+        fail_msg: "A malformed source response was dereferenced instead of rejected clearly."
       no_log: true
 
 - name: Case hub_roles - a missing source role fails without writes
@@ -267,15 +693,11 @@
     - name: Load mappings with no matching source role
       ansible.builtin.set_fact:
         stub_mappings:
-          - request:
-              method: GET
-              urlPath: /hub/api/rest/roles
-              queryParameters:
-                query: {equalTo: "name: {Missing Source}"}
+          - request: {method: GET, urlPath: /api/roles}
             response:
               status: 200
               headers: "{{ stub_json }}"
-              jsonBody: {roles: []}
+              jsonBody: []
       no_log: true
     - name: Load the stub mappings
       ansible.builtin.include_tasks: ../tasks/stub_load.yml
@@ -304,13 +726,13 @@
           - hub_roles_missing_source_run.rc != 0
           - >-
             (hub_roles_missing_source_run.stdout ~ hub_roles_missing_source_run.stderr)
-            is search('Expected exactly one source Hub role named Missing Source; found 0')
+            is search('Expected exactly one source YouTrack role named Missing Source; found 0')
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list) == ['GET']
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
-            == ['/hub/api/rest/roles?query=name:%20%7BMissing%20Source%7D&fields=id,key,name,permissions(id,key,name)']
+            == ['/api/roles?fields=id,name&$skip=0&$top=100']
           - stub_writes | length == 0
         fail_msg: >-
-          A missing source Hub role did not fail clearly before writing.
+          A missing source YouTrack role did not fail clearly before writing.
       no_log: true
