@@ -142,15 +142,22 @@
       Expected exactly one Hub project for {{ service_users_role_item.project | default('global') }}; found
       {{ service_users_matching_projects | length }}.
 
-- name: Read the service user's project roles
-  ansible.builtin.include_tasks: read_project_roles.yml
-  when: service_users_current_user_id | length > 0
-  vars:
+- name: Clear the previous service user's project role list
+  ansible.builtin.set_fact:
+    service_users_paged_result: []
+
+- name: Start reading the service user's project roles
+  ansible.builtin.set_fact:
     service_users_paged_url: >-
       {{ service_users_hub_url }}/users/{{ service_users_current_user_id }}/projectroles?fields=id,role(id),project(id)
     service_users_paged_skip: 0
     service_users_paged_rows: []
     service_users_paged_login: "{{ service_users_item.login }}"
+  when: service_users_current_user_id | length > 0
+
+- name: Read the service user's project roles
+  ansible.builtin.include_tasks: read_project_roles.yml
+  when: service_users_current_user_id | length > 0
 
 - name: Keep a matching service user role assignment
   ansible.builtin.set_fact:
