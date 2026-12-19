@@ -127,7 +127,8 @@ uses that kind.
 - Fails when a named bundle does not exist. Check mode reports this instead of failing.
 - Fails when a named project does not exist.
 - Attaches the field to each named project that has no attachment yet. The attach request of a project in
-  `project_overrides` names that entry's bundle.
+  `project_overrides` names that entry's bundle, sends empty default values and allows empty values, so the server
+  copies no default values from the field default bundle into the new attachment.
 - Fails when an existing attachment uses another bundle than the one declared for its project. The role does not change
   the bundle of an attachment.
 - Sets `canBeEmpty` on a bundle-backed attachment when it differs from the setting declared for its project.

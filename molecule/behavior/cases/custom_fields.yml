@@ -363,11 +363,11 @@
           - stub_writes[2].request.url.startswith('/api/admin/projects/0-1/customFields?fields=')
           - >-
             stub_writes[2].request.body | from_json == {'field': {'id': '58-1'}, '$type': 'EnumProjectCustomField',
-            'bundle': {'id': '10-1', '$type': 'EnumBundle'}}
+            'bundle': {'id': '10-1', '$type': 'EnumBundle'}, 'defaultValues': [], 'canBeEmpty': true}
           - stub_writes[3].request.url.startswith('/api/admin/projects/0-2/customFields?fields=')
           - >-
             stub_writes[3].request.body | from_json == {'field': {'id': '58-1'}, '$type': 'EnumProjectCustomField',
-            'bundle': {'id': '10-2', '$type': 'EnumBundle'}}
+            'bundle': {'id': '10-2', '$type': 'EnumBundle'}, 'defaultValues': [], 'canBeEmpty': true}
         fail_msg: "The override case sent unexpected writes."
 
 - name: Case custom_fields - a second run with the overridden attachments sends no writes
@@ -616,7 +616,7 @@
           - "stub_writes[2].request.body | from_json == {'field': {'id': '58-1'}, '$type': 'EnumProjectCustomField'}"
           - >-
             stub_writes[3].request.body | from_json == {'field': {'id': '58-1'}, '$type': 'EnumProjectCustomField',
-            'bundle': {'id': '10-1', '$type': 'EnumBundle'}}
+            'bundle': {'id': '10-1', '$type': 'EnumBundle'}, 'defaultValues': [], 'canBeEmpty': true}
           - stub_writes[4].request.url.startswith('/api/admin/projects/0-2/customFields/61-1?fields=')
           - "stub_writes[4].request.body | from_json == {'canBeEmpty': false}"
         fail_msg: "The can_be_empty override case sent unexpected writes."
@@ -693,7 +693,7 @@
           - stub_writes[2].request.url.startswith('/api/admin/projects/0-1/customFields?fields=')
           - >-
             stub_writes[2].request.body | from_json == {'field': {'id': '58-1'}, '$type': 'EnumProjectCustomField',
-            'bundle': {'id': '10-2', '$type': 'EnumBundle'}}
+            'bundle': {'id': '10-2', '$type': 'EnumBundle'}, 'defaultValues': [], 'canBeEmpty': true}
         fail_msg: "The project in both lists was attached more than once or with the field bundle."
 
 - name: Case custom_fields - a project override names a bundle for a string field, and nothing is written
