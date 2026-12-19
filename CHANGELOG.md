@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.10.0...v0.11.0) (2026-12-19)
+
+
+### Features
+
+* **projects:** manage project time tracking ([#56](https://github.com/jpe-ansible/ansible-youtrack/issues/56)) ([dd0effc](https://github.com/jpe-ansible/ansible-youtrack/commit/dd0effc7ea9e6de7933e68fca688bab38f17a52a))
+
+
+### Bug Fixes
+
+* **custom_fields:** send empty defaults when an override bundle is attached ([#54](https://github.com/jpe-ansible/ansible-youtrack/issues/54)) ([ef08e50](https://github.com/jpe-ansible/ansible-youtrack/commit/ef08e50dadbc4a84a681467ce59ae62c0c0ed106))
+
 ## [0.10.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.9.0...v0.10.0) (2026-12-19)
 
 
