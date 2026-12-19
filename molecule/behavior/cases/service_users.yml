@@ -304,7 +304,16 @@
           - ansible-playbook
           - "{{ playbook_dir }}/run_service_users.yml"
           - --extra-vars
-          - "{{ {'service_users_declared': [{'login': 'svc-example', 'full_name': 'Example Automation', 'roles': [{'role': 'Project Viewer', 'project': 'DEMO'}]}]} | to_json }}"
+          - >-
+            {{
+              {
+                'service_users_declared': [{
+                  'login': 'svc-example',
+                  'full_name': 'Example Automation',
+                  'roles': [{'role': 'Project Viewer', 'project': 'DEMO'}]
+                }]
+              } | to_json
+            }}
       environment:
         ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
         YTC_TEST_URL: "{{ youtrack_url }}"
@@ -512,7 +521,16 @@
           - "{{ playbook_dir }}/run_service_users.yml"
           - --check
           - --extra-vars
-          - "{{ {'service_users_declared': [{'login': 'svc-example', 'full_name': 'Example Automation', 'roles': [{'role': 'Project Viewer', 'project': 'DEMO'}]}]} | to_json }}"
+          - >-
+            {{
+              {
+                'service_users_declared': [{
+                  'login': 'svc-example',
+                  'full_name': 'Example Automation',
+                  'roles': [{'role': 'Project Viewer', 'project': 'DEMO'}]
+                }]
+              } | to_json
+            }}
       environment:
         ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
         YTC_TEST_URL: "{{ youtrack_url }}"
@@ -558,7 +576,16 @@
           - "{{ playbook_dir }}/run_service_users.yml"
           - --check
           - --extra-vars
-          - "{{ {'service_users_declared': [{'login': 'svc-example', 'full_name': 'Example Automation', 'roles': [{'role': 'Project Viewer', 'project': 'DEMO'}]}]} | to_json }}"
+          - >-
+            {{
+              {
+                'service_users_declared': [{
+                  'login': 'svc-example',
+                  'full_name': 'Example Automation',
+                  'roles': [{'role': 'Project Viewer', 'project': 'DEMO'}]
+                }]
+              } | to_json
+            }}
       environment:
         ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
         YTC_TEST_URL: "{{ youtrack_url }}"
