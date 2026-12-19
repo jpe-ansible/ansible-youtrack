@@ -11,7 +11,7 @@
 
 Ansible collection `jpe_ansible.youtrack`. Its roles make a JetBrains YouTrack configuration match a declared
 configuration. They manage projects, enum, state, version, build, owned and user bundles, global custom fields, issue
-link types, Hub roles, service users and their roles, YouTrack group project role assignments, and named Hub permanent
+link types, YouTrack roles, service users and their roles, YouTrack group project role assignments, and named Hub permanent
 tokens for service users. One role, `export`, reads a server's configuration into a local JSON file and changes nothing
 on the server.
 
@@ -43,6 +43,8 @@ The collection requires Ansible 2.17 or later. It has no collection dependencies
 
 4. Run again without `--check`. Then run it a second time. The second run changes nothing.
 
+The `hub_roles` role requires a permanent token with YouTrack service scope for a user with Admin Update App permission.
+
 The example playbook is in [`examples/site.yml`](examples/site.yml). Its declarations are in
 [`examples/vars/youtrack.yml`](examples/vars/youtrack.yml). A minimal play looks like this:
 
@@ -72,7 +74,7 @@ user) uses a bundle, so the bundle must exist.
 | `jpe_ansible.youtrack.bundles` | Enum, state, version, build, owned and user bundles and their values. | [README](roles/bundles/README.md) |
 | `jpe_ansible.youtrack.custom_fields` | Global fields, project attachments, defaults and explicit detachment. | [README](roles/custom_fields/README.md) |
 | `jpe_ansible.youtrack.link_types` | Issue link types and their labels and flags. | [README](roles/link_types/README.md) |
-| `jpe_ansible.youtrack.hub_roles` | Dedicated Hub roles copied from source roles with denied permissions. | [README](roles/hub_roles/README.md) |
+| `jpe_ansible.youtrack.hub_roles` | Dedicated YouTrack roles copied from source roles with denied permissions. | [README](roles/hub_roles/README.md) |
 | `jpe_ansible.youtrack.service_users` | Named Hub service users and their global or project roles. | [README](roles/service_users/README.md) |
 | `jpe_ansible.youtrack.group_project_roles` | Project-scoped YouTrack roles for named YouTrack groups. | [README](roles/group_project_roles/README.md) |
 | `jpe_ansible.youtrack.service_tokens` | Named Hub permanent tokens for existing YouTrack service users. | [README](roles/service_tokens/README.md) |
@@ -110,8 +112,9 @@ Each role takes the lists shown below. An empty list, the default, changes nothi
 | `group_project_roles_declared` | `group_project_roles` | `[]` | `group`, `role`, `project` |
 | `service_tokens_declared` | `service_tokens` | `[]` | `login`, `name` |
 
-The entry fields, their types and their defaults are in each role's README. The Hub roles role also accepts
-`hub_roles_hub_url`; the service tokens role accepts `service_tokens_hub_url`, `service_tokens_hub_service_id`, and
+The `hub_roles.deny` values match exact YouTrack permission keys; exact permission IDs and names returned by YouTrack
+also match. The entry fields, their types and their defaults are in each role's README. The service tokens role accepts
+`service_tokens_hub_url`, `service_tokens_hub_service_id`, and
 `service_tokens_remint`; see their READMEs.
 
 ## Behavior

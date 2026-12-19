@@ -12,17 +12,13 @@ argument_specs:
         required: true
         no_log: true
         description: >-
-          Permanent token with Admin Update App permission. Sent as a bearer token and never logged.
+          Permanent token with YouTrack service scope for a user with Admin Update App permission. Sent as a bearer token
+          and never logged.
       youtrack_validate_certs:
         type: bool
         required: false
         default: true
         description: Verify the server certificate. Set to false only for a test server with a self-signed certificate.
-      hub_roles_hub_url:
-        type: str
-        required: false
-        default: "{{ youtrack_url }}/api"
-        description: YouTrack REST API base URL.
       hub_roles:
         type: list
         elements: dict
@@ -42,4 +38,4 @@ argument_specs:
             type: list
             elements: str
             required: true
-            description: Permission keys or names to exclude from the target role.
+            description: Exact permission keys, IDs, or names to exclude. Permission keys are preferred.

@@ -1,2 +1,0 @@
----
-hub_roles_hub_url: "{{ youtrack_url }}/api"
