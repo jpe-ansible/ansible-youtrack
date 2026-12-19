@@ -32,7 +32,7 @@
 - name: Find the closure-log app attached to the selected project
   ansible.builtin.set_fact:
     apps_closure_log_usage: >-
-      {{ (apps_attached_result.stdout | from_json).items
+      {{ (apps_attached_result.stdout | from_json)['items']
          | selectattr('app.name', 'equalto', 'closure-log') | list }}
 
 - name: Attach closure-log when the selected project does not have it
