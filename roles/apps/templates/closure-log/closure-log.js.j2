@@ -9,18 +9,40 @@ function escapeSlackText(value) {
     .replace(/>/g, '&gt;');
 }
 
+// Acceptance-run fixtures carry a clerk-acceptance-<run> tag and are not logged.
+function isAcceptanceFixture(issue) {
+  let tagged = false;
+  issue.tags.forEach((tag) => {
+    if (String(tag.name || '').startsWith('clerk-acceptance-')) {
+      tagged = true;
+    }
+  });
+  return tagged;
+}
+
 exports.rule = entities.Issue.onChange({
   title: 'Post a Slack message when an issue is resolved',
-  guard: (ctx) => ctx.issue.becomesResolved,
+  guard: (ctx) => ctx.issue.becomesResolved && !isAcceptanceFixture(ctx.issue),
   action: (ctx) => {
     try {
       const issue = ctx.issue;
       let newestComment = null;
-      issue.comments.added.forEach((comment) => {
+      const keepNewest = (comment) => {
         if (!newestComment || comment.created >= newestComment.created) {
           newestComment = comment;
         }
-      });
+      };
+      issue.comments.added.forEach(keepNewest);
+      // A caller comments the reason in one request and changes the state in the next,
+      // so the closer's own comment from the last two minutes also counts as the reason.
+      if (!newestComment) {
+        const since = Date.now() - 2 * 60 * 1000;
+        issue.comments.forEach((comment) => {
+          if (comment.created >= since && comment.author && comment.author.login === ctx.currentUser.login) {
+            keepNewest(comment);
+          }
+        });
+      }
 
       const reason = newestComment
         ? escapeSlackText(String(newestComment.text || '').replace(/[\r\n\t\u2028\u2029]+/g, ' ').slice(0, 200))
@@ -30,9 +52,9 @@ exports.rule = entities.Issue.onChange({
         ? duplicateIssues.first()
         : null;
       const duplicateText = duplicate
-        ? ` · <${duplicate.url}|dup of ${duplicate.idReadable}>`
+        ? ` · <${duplicate.url}|dup of ${duplicate.id}>`
         : '';
-      const message = `:lock: <${issue.url}|${issue.idReadable}> ${escapeSlackText(issue.summary)} → ${issue.fields.State.name} · by ${ctx.currentUser.login} · reason: ${reason}${duplicateText}`;
+      const message = `:lock: <${issue.url}|${issue.id}> ${escapeSlackText(issue.summary)} → ${issue.fields.State.name} · by ${ctx.currentUser.login} · reason: ${reason}${duplicateText}`;
 
       const connection = new http.Connection('https://slack.com/api');
       connection.bearerAuth(ctx.settings.slack_token);
