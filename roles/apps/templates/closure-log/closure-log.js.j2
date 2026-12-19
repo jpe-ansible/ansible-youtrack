@@ -17,7 +17,7 @@ function cut(value, limit) {
 // Slack event marks from the shared output format: one per resolved state.
 function stateMark(stateName) {
   const name = String(stateName || '').toLowerCase();
-  if (name.startsWith('won')) return '🚫';
+  if (name.startsWith('won') || name.startsWith('can\'t') || name === 'incomplete') return '🚫';
   if (name.startsWith('cancel') || name === 'obsolete') return '⛔';
   if (name.startsWith('duplicate')) return '🔁';
   return '✅';
@@ -58,7 +58,10 @@ exports.rule = entities.Issue.onChange({
         });
       }
 
-      const reason = newestComment ? escapeSlackText(cut(newestComment.text, 140)) : '';
+      // Look-alike glyphs keep reason text from opening or closing mrkdwn formatting.
+      const reason = newestComment
+        ? escapeSlackText(cut(newestComment.text, 140)).replace(/_/g, '＿').replace(/\*/g, '∗').replace(/~/g, '∼').replace(/`/g, 'ˋ')
+        : '';
       const duplicateIssues = issue.links['duplicates'];
       const duplicate = duplicateIssues && duplicateIssues.isNotEmpty()
         ? duplicateIssues.first()
