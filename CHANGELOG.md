@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.12.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.11.0...v0.12.0) (2026-12-19)
+
+
+### Features
+
+* **service_users:** remove undeclared roles from exclusive service users ([#59](https://github.com/jpe-ansible/ansible-youtrack/issues/59)) ([676e4c2](https://github.com/jpe-ansible/ansible-youtrack/commit/676e4c2b2eccd586947c5fb33a0fdf8f6ca0c2e7))
+
+
+### Bug Fixes
+
+* **hub_roles:** treat a target role without a permissions field as empty ([#60](https://github.com/jpe-ansible/ansible-youtrack/issues/60)) ([5d1a13d](https://github.com/jpe-ansible/ansible-youtrack/commit/5d1a13d7ff48571bdaf8736936320cb250c6b963))
+* **service_users:** assign project-scoped roles through the YouTrack API ([#57](https://github.com/jpe-ansible/ansible-youtrack/issues/57)) ([b5688d8](https://github.com/jpe-ansible/ansible-youtrack/commit/b5688d82f8b1d0f668da429a75ff6968bd9b58ce))
+* **service_users:** find a Hub role whose name has spaces ([#61](https://github.com/jpe-ansible/ansible-youtrack/issues/61)) ([f8f9bea](https://github.com/jpe-ansible/ansible-youtrack/commit/f8f9bea2c32c3f76096be8912387c42463aec4b9))
+
 ## [0.11.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.10.0...v0.11.0) (2026-12-19)
 
 
