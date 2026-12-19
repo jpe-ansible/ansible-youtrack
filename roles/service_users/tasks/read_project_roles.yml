@@ -48,15 +48,14 @@
     service_users_paged_result: "{{ service_users_paged_rows }}"
   when: service_users_paged_current | length == 0
 
-- name: Keep the current page and offset for the next project role page
+# Paging state lives only in facts, never in include vars, so no page nests a lazy template.
+- name: Add the page to the collected project roles and advance the offset
   ansible.builtin.set_fact:
-    service_users_paged_next_rows: "{{ service_users_paged_rows + service_users_paged_current }}"
-    service_users_paged_next_skip: "{{ service_users_paged_skip | int + service_users_paged_current | length }}"
+    service_users_paged_rows: "{{ service_users_paged_rows + service_users_paged_current }}"
+    service_users_paged_skip: "{{ service_users_paged_skip | int + service_users_paged_current | length }}"
   when: service_users_paged_current | length > 0
+  no_log: true
 
 - name: Read the next page of the service user's project roles
   ansible.builtin.include_tasks: read_project_roles.yml
   when: service_users_paged_current | length > 0
-  vars:
-    service_users_paged_rows: "{{ service_users_paged_next_rows }}"
-    service_users_paged_skip: "{{ service_users_paged_next_skip }}"

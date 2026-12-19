@@ -87,7 +87,8 @@
              | map(attribute='request.body') | map('from_json') | list)
             == [{'id': 'permission-create'}, {'id': 'permission-read'}]
           - stub_writes | map(attribute='request.url') | list
-            == ['/hub/api/rest/roles', '/hub/api/rest/roles/target-role/permissions',
+            == ['/hub/api/rest/roles?fields=id,key,name,permissions(id,key,name)',
+                '/hub/api/rest/roles/target-role/permissions',
                 '/hub/api/rest/roles/target-role/permissions']
           - stub_writes | selectattr('request.url', 'search', 'source-role') | list | length == 0
         fail_msg: >-

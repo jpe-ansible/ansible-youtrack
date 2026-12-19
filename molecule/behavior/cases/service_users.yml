@@ -106,7 +106,10 @@
               status: 200
               headers: "{{ stub_json }}"
               jsonBody: {id: global-1, key: GLOBAL, global: true}
-          - request: {method: GET, urlPath: /hub/api/rest/users/user-1/projectroles}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "0"}}
             response:
               status: 200
               headers: "{{ stub_json }}"
@@ -118,6 +121,14 @@
                   - id: assignment-1
                     role: {id: role-1, name: Reader}
                     project: {id: global-1, key: GLOBAL, global: true}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "1"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 1, top: 100, total: 1, projectroles: []}
         service_users_expected_created: []
       no_log: true
     - name: Load the stub mappings
@@ -138,7 +149,7 @@
         that:
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
-            == ['GET', 'GET', 'GET', 'GET']
+            == ['GET', 'GET', 'GET', 'GET', 'GET']
           - stub_writes | length == 0
           - service_users_created == []
         fail_msg: "An existing global service user role assignment was changed."
