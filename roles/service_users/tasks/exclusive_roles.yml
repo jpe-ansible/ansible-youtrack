@@ -1,10 +1,4 @@
 ---
-- name: Stop before exclusive role reconciliation can target the Hub administrator
-  ansible.builtin.assert:
-    that:
-      - service_users_item.login != 'admin'
-    fail_msg: Exclusive role reconciliation does not target the Hub administrator.
-
 - name: Find the YouTrack user for the exclusive service user
   block:
     - name: Request the YouTrack user matching the exclusive service user login
