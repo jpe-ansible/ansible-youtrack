@@ -42,7 +42,7 @@ The service user role runs before `service_tokens` so the account exists before 
 | --- | --- | --- | --- | --- |
 | `youtrack_url` | str | Yes | None | Base URL of the YouTrack server, for example `https://youtrack.example.com`. No trailing slash. |
 | `youtrack_api_key` | str | Yes | None | Permanent token of a Hub administrator. Sent as a bearer token and never logged. |
-| `service_users_youtrack_api_key` | str | No | `{{ youtrack_api_key }}` | Credential for YouTrack API calls that assign project-scoped roles; defaults to `youtrack_api_key`. |
+| `service_users_youtrack_api_key` | str | No | `{{ youtrack_api_key }}` | YouTrack API credential for project-scoped role assignments. |
 | `youtrack_validate_certs` | bool | No | `true` | Verify the server certificate. Set to `false` only for a test server with a self-signed certificate. |
 | `service_users_hub_url` | str | No | `{{ youtrack_url }}/hub/api/rest` | Hub REST base URL. No trailing slash. |
 | `service_users_declared` | list of dict | No | `[]` | Service users and the roles they must hold globally or in project scopes. |
