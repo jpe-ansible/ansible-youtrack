@@ -5,6 +5,8 @@
   ansible.builtin.validate_argument_spec:
     argument_spec: "{{ argspec_options[argspec_case.role] }}"
     provided_arguments: "{{ argspec_case.provided }}"
+  vars:
+    youtrack_url: "{{ argspec_case.provided.youtrack_url | default(undef()) }}"
   no_log: true
   register: argspec_result
   failed_when: false
