@@ -154,12 +154,13 @@
 
 - name: Keep the existing target Hub role
   ansible.builtin.set_fact:
-    hub_roles_target_role: "{{ hub_roles_matching_targets[0] }}"
+    # Hub leaves permissions out of a role that has none.
+    hub_roles_target_role: "{{ {'permissions': []} | combine(hub_roles_matching_targets[0]) }}"
   when: hub_roles_matching_targets | length == 1
 
 - name: Keep the created target Hub role
   ansible.builtin.set_fact:
-    hub_roles_target_role: "{{ hub_roles_create_response.json }}"
+    hub_roles_target_role: "{{ {'permissions': []} | combine(hub_roles_create_response.json) }}"
   when:
     - hub_roles_matching_targets | length == 0
     - not ansible_check_mode
