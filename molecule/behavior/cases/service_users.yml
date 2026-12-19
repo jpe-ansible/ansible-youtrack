@@ -1,5 +1,5 @@
 ---
-- name: Case service_users - create a user and add a project role
+- name: Case service_users - create a user and add a project role through YouTrack
   block:
     - name: Reset the stub
       ansible.builtin.include_tasks: ../tasks/stub_reset.yml
@@ -16,22 +16,41 @@
               status: 201
               headers: "{{ stub_json }}"
               jsonBody: {id: user-1, login: svc-example, name: Example Automation}
-          - request: {method: GET, urlPath: /hub/api/rest/roles}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-example}}
             response:
               status: 200
               headers: "{{ stub_json }}"
-              jsonBody: {skip: 0, top: 100, total: 1, roles: [{id: role-1, name: Project Viewer}]}
-          - request: {method: GET, urlPath: /hub/api/rest/projects}
+              jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request:
+              method: GET
+              urlPath: /api/roles
+              queryParameters: {"$skip": {equalTo: "0"}}
             response:
               status: 200
               headers: "{{ stub_json }}"
-              jsonBody: {skip: 0, top: 100, total: 1, projects: [{id: project-1, key: DEMO, global: false}]}
-          - request: {method: GET, urlPath: /hub/api/rest/users/user-1/projectroles}
+              jsonBody: [{id: role-1, name: Project Viewer}]
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
             response:
               status: 200
               headers: "{{ stub_json }}"
-              jsonBody: {skip: 0, top: 100, total: 0, projectroles: []}
-          - request: {method: POST, urlPath: /hub/api/rest/users/user-1/projectroles}
+              jsonBody: [{id: project-1, shortName: DEMO}]
+          - request:
+              method: GET
+              urlPath: /api/assignedRoles
+              queryParameters:
+                query: {equalTo: "scope: project-1!"}
+                "$skip": {equalTo: "0"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: []
+          - request: {method: POST, urlPath: /api/assignedRoles}
             response:
               status: 201
               headers: "{{ stub_json }}"
@@ -52,26 +71,30 @@
                 project: DEMO
     - name: Read the journal
       ansible.builtin.include_tasks: ../tasks/stub_journal.yml
-    - name: Assert the exact create and role assignment requests
+    - name: Assert the exact user creation and YouTrack role assignment requests
       ansible.builtin.assert:
         that:
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
-            == ['GET', 'POST', 'GET', 'GET', 'GET', 'POST']
+            == ['GET', 'POST', 'GET', 'GET', 'GET', 'GET', 'POST']
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
             == ['/hub/api/rest/users?query=login:%20svc-example&fields=id,login,name',
                 '/hub/api/rest/users?fields=id,login,name',
-                '/hub/api/rest/roles?query=name:%20Project%20Viewer&fields=id,name&$top=100&$skip=0',
-                '/hub/api/rest/projects?query=key:%20DEMO&fields=id,key,global&$top=100&$skip=0',
-                '/hub/api/rest/users/user-1/projectroles?fields=id,role(id),project(id)&$top=100&$skip=0',
-                '/hub/api/rest/users/user-1/projectroles?fields=id']
+                '/api/users?query=svc-example&fields=id,login,$type',
+                '/api/roles?fields=id,name&$top=100&$skip=0',
+                '/api/admin/projects?fields=id,shortName&$top=100&$skip=0',
+                '/api/assignedRoles?query=scope:%20project-1!&fields=id,role(id,name),holder(id),scope(id)&$top=100&$skip=0',
+                '/api/assignedRoles']
           - >-
             (stub_journal_response.json.requests | reverse | list)[1].request.body | from_json
             == {'login': 'svc-example', 'name': 'Example Automation'}
           - >-
-            (stub_journal_response.json.requests | reverse | list)[5].request.body | from_json
-            == {'role': {'id': 'role-1'}, 'project': {'id': 'project-1'}}
+            (stub_journal_response.json.requests | reverse | list)[6].request.body | from_json
+            == {'$type': 'AssignedRole',
+                'scope': {'project': {'id': 'project-1'}, '$type': 'ProjectScope'},
+                'holder': {'id': 'youtrack-user-1', '$type': 'User'},
+                'role': {'id': 'role-1'}}
           - service_users_created == ['svc-example']
         fail_msg: >-
           Unexpected requests:
@@ -153,3 +176,440 @@
           - stub_writes | length == 0
           - service_users_created == []
         fail_msg: "An existing global service user role assignment was changed."
+
+- name: Case service_users - keep an existing YouTrack project role assignment
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for an existing project role assignment
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, users: [{id: hub-user-1, login: svc-example}]}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-example}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request:
+              method: GET
+              urlPath: /api/roles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: role-1, name: Project Viewer}]
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: project-1, shortName: DEMO}]
+          - request:
+              method: GET
+              urlPath: /api/assignedRoles
+              queryParameters:
+                query: {equalTo: "scope: project-1!"}
+                "$skip": {equalTo: "0"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: assignment-1
+                  role: {id: role-1, name: Project Viewer}
+                  holder: {id: youtrack-user-1}
+                  scope: {id: scope-1}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role
+      ansible.builtin.include_role:
+        name: service_users
+      vars:
+        service_users_declared:
+          - login: svc-example
+            full_name: Example Automation
+            roles:
+              - role: Project Viewer
+                project: DEMO
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the existing YouTrack project assignment is unchanged
+      ansible.builtin.assert:
+        that:
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'GET', 'GET', 'GET']
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
+            == ['/hub/api/rest/users?query=login:%20svc-example&fields=id,login,name',
+                '/api/users?query=svc-example&fields=id,login,$type',
+                '/api/roles?fields=id,name&$top=100&$skip=0',
+                '/api/admin/projects?fields=id,shortName&$top=100&$skip=0',
+                '/api/assignedRoles?query=scope:%20project-1!&fields=id,role(id,name),holder(id),scope(id)&$top=100&$skip=0']
+          - stub_writes | length == 0
+          - service_users_created == []
+        fail_msg: "An existing YouTrack service user project role assignment was changed."
+
+- name: Case service_users - an unknown YouTrack project short name fails without writes
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for an unknown project short name
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, users: [{id: hub-user-1, login: svc-example}]}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-example}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request:
+              method: GET
+              urlPath: /api/roles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: role-1, name: Project Viewer}]
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: project-2, shortName: OTHER}]
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role and retain its failure for assertions
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_service_users.yml"
+          - --extra-vars
+          - >-
+            {{
+              {
+                'service_users_declared': [{
+                  'login': 'svc-example',
+                  'full_name': 'Example Automation',
+                  'roles': [{'role': 'Project Viewer', 'project': 'DEMO'}]
+                }]
+              } | to_json
+            }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      failed_when: false
+      register: service_users_unknown_project_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the unknown project failure, exact reads, and no writes
+      ansible.builtin.assert:
+        that:
+          - service_users_unknown_project_run.rc != 0
+          - >-
+            (service_users_unknown_project_run.stdout ~ service_users_unknown_project_run.stderr)
+            is search('Expected exactly one YouTrack project with short name DEMO; found 0')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'GET', 'GET']
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
+            == ['/hub/api/rest/users?query=login:%20svc-example&fields=id,login,name',
+                '/api/users?query=svc-example&fields=id,login,$type',
+                '/api/roles?fields=id,name&$top=100&$skip=0',
+                '/api/admin/projects?fields=id,shortName&$top=100&$skip=0']
+          - stub_writes | length == 0
+        fail_msg: "An unknown YouTrack project short name did not fail before writing."
+
+- name: Case service_users - global role remains in Hub alongside a YouTrack project role
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for global Hub and project YouTrack assignments
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, users: [{id: hub-user-1, login: svc-example}]}
+          - request: {method: GET, urlPath: /hub/api/rest/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, roles: [{id: global-role-1, name: Reader}]}
+          - request: {method: GET, urlPath: /hub/api/rest/projects/global}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {id: global-project-1, key: GLOBAL, global: true}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 0, projectroles: []}
+          - request: {method: POST, urlPath: /hub/api/rest/users/hub-user-1/projectroles}
+            response:
+              status: 201
+              headers: "{{ stub_json }}"
+              jsonBody: {id: hub-assignment-1}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-example}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request:
+              method: GET
+              urlPath: /api/roles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: project-role-1, name: Project Viewer}]
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: project-1, shortName: DEMO}]
+          - request:
+              method: GET
+              urlPath: /api/assignedRoles
+              queryParameters:
+                query: {equalTo: "scope: project-1!"}
+                "$skip": {equalTo: "0"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: []
+          - request: {method: POST, urlPath: /api/assignedRoles}
+            response:
+              status: 201
+              headers: "{{ stub_json }}"
+              jsonBody: {id: youtrack-assignment-1}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role
+      ansible.builtin.include_role:
+        name: service_users
+      vars:
+        service_users_declared:
+          - login: svc-example
+            full_name: Example Automation
+            roles:
+              - role: Reader
+              - role: Project Viewer
+                project: DEMO
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert global assignment stays in Hub and project assignment uses YouTrack
+      ansible.builtin.assert:
+        that:
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'GET', 'GET', 'POST', 'GET', 'GET', 'GET', 'GET', 'POST']
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
+            == ['/hub/api/rest/users?query=login:%20svc-example&fields=id,login,name',
+                '/hub/api/rest/roles?query=name:%20Reader&fields=id,name&$top=100&$skip=0',
+                '/hub/api/rest/projects/global?fields=id,key,global',
+                '/hub/api/rest/users/hub-user-1/projectroles?fields=id,role(id),project(id)&$top=100&$skip=0',
+                '/hub/api/rest/users/hub-user-1/projectroles?fields=id',
+                '/api/users?query=svc-example&fields=id,login,$type',
+                '/api/roles?fields=id,name&$top=100&$skip=0',
+                '/api/admin/projects?fields=id,shortName&$top=100&$skip=0',
+                '/api/assignedRoles?query=scope:%20project-1!&fields=id,role(id,name),holder(id),scope(id)&$top=100&$skip=0',
+                '/api/assignedRoles']
+          - >-
+            (stub_journal_response.json.requests | reverse | list)[4].request.body | from_json
+            == {'role': {'id': 'global-role-1'}, 'project': {'id': 'global-project-1'}}
+          - >-
+            (stub_journal_response.json.requests | reverse | list)[9].request.body | from_json
+            == {'$type': 'AssignedRole',
+                'scope': {'project': {'id': 'project-1'}, '$type': 'ProjectScope'},
+                'holder': {'id': 'youtrack-user-1', '$type': 'User'},
+                'role': {'id': 'project-role-1'}}
+          - stub_writes | length == 2
+          - service_users_created == []
+        fail_msg: >-
+          Global Hub and project YouTrack role assignments did not use their expected request paths.
+
+- name: Case service_users - check mode reports an existing user's missing project assignment without writes
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for a missing project assignment in check mode
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, users: [{id: hub-user-1, login: svc-example}]}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-example}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request:
+              method: GET
+              urlPath: /api/roles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: role-1, name: Project Viewer}]
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: project-1, shortName: DEMO}]
+          - request:
+              method: GET
+              urlPath: /api/assignedRoles
+              queryParameters:
+                query: {equalTo: "scope: project-1!"}
+                "$skip": {equalTo: "0"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: []
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role in check mode and retain its result
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_service_users.yml"
+          - --check
+          - --extra-vars
+          - >-
+            {{
+              {
+                'service_users_declared': [{
+                  'login': 'svc-example',
+                  'full_name': 'Example Automation',
+                  'roles': [{'role': 'Project Viewer', 'project': 'DEMO'}]
+                }]
+              } | to_json
+            }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      failed_when: false
+      register: service_users_project_check_mode_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert check mode reports the assignment without writing
+      ansible.builtin.assert:
+        that:
+          - service_users_project_check_mode_run.rc == 0
+          - >-
+            (service_users_project_check_mode_run.stdout ~ service_users_project_check_mode_run.stderr)
+            is search('Would assign YouTrack role Project Viewer in project DEMO to service user svc-example')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET', 'GET', 'GET', 'GET', 'GET']
+          - stub_writes | length == 0
+        fail_msg: "Check mode did not report the missing YouTrack project assignment without writing."
+
+- name: Case service_users - check mode reports a project assignment for a new user without looking it up
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for a new service user in check mode
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 0, users: []}
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role in check mode and retain its result
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_service_users.yml"
+          - --check
+          - --extra-vars
+          - >-
+            {{
+              {
+                'service_users_declared': [{
+                  'login': 'svc-example',
+                  'full_name': 'Example Automation',
+                  'roles': [{'role': 'Project Viewer', 'project': 'DEMO'}]
+                }]
+              } | to_json
+            }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      failed_when: false
+      register: service_users_new_project_check_mode_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert check mode reports and skips the assignment for a new user
+      ansible.builtin.assert:
+        that:
+          - service_users_new_project_check_mode_run.rc == 0
+          - >-
+            (service_users_new_project_check_mode_run.stdout ~ service_users_new_project_check_mode_run.stderr)
+            is search('Would create Hub service user svc-example')
+          - >-
+            (service_users_new_project_check_mode_run.stdout ~ service_users_new_project_check_mode_run.stderr)
+            is search('Would assign YouTrack role Project Viewer in project DEMO to new service user svc-example')
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list) == ['GET']
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
+            == ['/hub/api/rest/users?query=login:%20svc-example&fields=id,login,name']
+          - stub_writes | length == 0
+        fail_msg: "Check mode did not report and skip the project assignment for a new user."

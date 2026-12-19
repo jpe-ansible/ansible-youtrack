@@ -1,3 +1,4 @@
 ---
 service_users_hub_url: "{{ youtrack_url }}/hub/api/rest"
+service_users_youtrack_api_key: "{{ youtrack_api_key }}"
 service_users_declared: []
