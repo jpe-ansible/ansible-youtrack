@@ -359,7 +359,7 @@
             response:
               status: 200
               headers: "{{ stub_json }}"
-              jsonBody: {skip: 0, top: 100, total: 1, roles: [{id: global-role-1, name: Reader}]}
+              jsonBody: {skip: 0, top: 100, total: 1, roles: [{id: global-role-1, name: Agent Writer}]}
           - request: {method: GET, urlPath: /hub/api/rest/projects/global}
             response:
               status: 200
@@ -428,7 +428,7 @@
           - login: svc-example
             full_name: Example Automation
             roles:
-              - role: Reader
+              - role: Agent Writer
               - role: Project Viewer
                 project: DEMO
     - name: Read the journal
@@ -442,7 +442,7 @@
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
             == ['/hub/api/rest/users?query=login:%20svc-example&fields=id,login,name',
-                '/hub/api/rest/roles?query=name:%20Reader&fields=id,name&$top=100&$skip=0',
+                '/hub/api/rest/roles?query=name:%20%7BAgent%20Writer%7D&fields=id,name&$top=100&$skip=0',
                 '/hub/api/rest/projects/global?fields=id,key,global',
                 '/hub/api/rest/users/hub-user-1/projectroles?fields=id,role(id),project(id)&$top=100&$skip=0',
                 '/hub/api/rest/users/hub-user-1/projectroles?fields=id',

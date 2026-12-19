@@ -1,7 +1,8 @@
 ---
 - name: Keep the role query and display scope
   ansible.builtin.set_fact:
-    service_users_role_query: "name:%20{{ service_users_role_item.role | urlencode }}"
+    # Braces make Hub match a role name that contains spaces as one value.
+    service_users_role_query: "name:%20%7B{{ service_users_role_item.role | urlencode }}%7D"
     service_users_scope_label: >-
       {{ 'globally' if service_users_role_item.project is not defined
          else 'in project ' ~ service_users_role_item.project }}
