@@ -32,7 +32,8 @@
         | replace(youtrack_api_key | string, '[REDACTED]')
       }}
       {% endif %}
-      {% if service_tokens_user_response.json is mapping and service_tokens_user_response.json.error_description is defined %}
+      {% if service_tokens_user_response.json is mapping
+      and service_tokens_user_response.json.error_description is defined %}
       error_description={{
         service_tokens_user_response.json.error_description
         | string
@@ -107,7 +108,8 @@
         | replace(youtrack_api_key | string, '[REDACTED]')
       }}
       {% endif %}
-      {% if service_tokens_service_response.json is mapping and service_tokens_service_response.json.error_description is defined %}
+      {% if service_tokens_service_response.json is mapping
+      and service_tokens_service_response.json.error_description is defined %}
       error_description={{
         service_tokens_service_response.json.error_description
         | string
