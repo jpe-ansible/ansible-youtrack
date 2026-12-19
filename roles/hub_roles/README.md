@@ -50,5 +50,6 @@ Each entry of `hub_roles` has:
 - In check mode, reads the role list and source role, then reports whether it would create or synchronize the target.
 
 Role reads and writes use the YouTrack [roles resource](https://www.jetbrains.com/help/youtrack/devportal/resource-api-roles.html)
-and [specific role operations](https://www.jetbrains.com/help/youtrack/devportal/operations-api-roles.html). The YouTrack API
-recommends access-management operations for YouTrack integrations; see [Users, Groups, and Access Management](https://www.jetbrains.com/help/youtrack/devportal/api-users-yt-vs-hub.html).
+and [specific role operations](https://www.jetbrains.com/help/youtrack/devportal/operations-api-roles.html).
+The YouTrack API recommends access-management operations for YouTrack integrations; see
+[Users, Groups, and Access Management](https://www.jetbrains.com/help/youtrack/devportal/api-users-yt-vs-hub.html).

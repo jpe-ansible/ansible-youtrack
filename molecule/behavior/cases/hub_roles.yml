@@ -30,13 +30,27 @@
                   - {id: permission-work-item, key: JetBrains.YouTrack.CREATE_WORK_ITEM, name: Create Work Item}
                   - {id: permission-delete-issue, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
                   - {id: permission-delete-comment, key: JetBrains.YouTrack.DELETE_COMMENT, name: Delete Comment}
-                  - {id: permission-delete-attachment, key: JetBrains.YouTrack.DELETE_ATTACHMENT_ISSUE, name: Delete Attachment}
-                  - {id: permission-create-attachment, key: JetBrains.YouTrack.CREATE_ATTACHMENT_ISSUE, name: Create Attachment}
-                  - {id: permission-create-article-comment, key: JetBrains.YouTrack.CREATE_ARTICLE_COMMENT, name: Create Article Comment}
-                  - {id: permission-create-article, key: JetBrains.YouTrack.CREATE_ARTICLE, name: Create Article}
-                  - {id: jetbrains.jetpass.project-read-basic, key: jetbrains.jetpass.project-read-basic, name: Read Project Basic}
-                  - {id: jetbrains.jetpass.profile-updateSelf, key: jetbrains.jetpass.profile-updateSelf, name: Update Own Profile}
-                  - {id: jetbrains.jetpass.user-read-basic, key: jetbrains.jetpass.user-read-basic, name: Read User Basic}
+                  - id: permission-delete-attachment
+                    key: JetBrains.YouTrack.DELETE_ATTACHMENT_ISSUE
+                    name: Delete Attachment
+                  - id: permission-create-attachment
+                    key: JetBrains.YouTrack.CREATE_ATTACHMENT_ISSUE
+                    name: Create Attachment
+                  - id: permission-create-article-comment
+                    key: JetBrains.YouTrack.CREATE_ARTICLE_COMMENT
+                    name: Create Article Comment
+                  - id: permission-create-article
+                    key: JetBrains.YouTrack.CREATE_ARTICLE
+                    name: Create Article
+                  - id: jetbrains.jetpass.project-read-basic
+                    key: jetbrains.jetpass.project-read-basic
+                    name: Read Project Basic
+                  - id: jetbrains.jetpass.profile-updateSelf
+                    key: jetbrains.jetpass.profile-updateSelf
+                    name: Update Own Profile
+                  - id: jetbrains.jetpass.user-read-basic
+                    key: jetbrains.jetpass.user-read-basic
+                    name: Read User Basic
                   - {id: jetbrains.jetpass.user-read, key: jetbrains.jetpass.user-read, name: Read User}
           - request: {method: POST, urlPath: /api/roles}
             response:
@@ -109,7 +123,8 @@
             == ['/api/roles?fields=id,name,permissions(id)']
           - stub_writes | selectattr('request.url', 'search', 'source-role') | list | length == 0
         fail_msg: >-
-          The create case did not copy the YouTrack permissions from Contributor while excluding only denied permissions.
+          The create case did not copy the YouTrack permissions from Contributor while excluding
+          only denied permissions.
       no_log: true
 
 - name: Case hub_roles - a second run reports no change
