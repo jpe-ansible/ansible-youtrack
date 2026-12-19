@@ -423,3 +423,65 @@
           - service_tokens_present == ['example-automation']
         fail_msg: "The service ID override did not skip service lookup or scope the new token correctly."
       no_log: true
+
+- name: Case service_tokens - API lookup failures show safe request details
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load a failing user lookup response that echoes the API key
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 403
+              headers: "{{ stub_json }}"
+              jsonBody:
+                error: Forbidden
+                error_description: "Token {{ youtrack_api_key }} was rejected"
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_tokens role and retain its API failure for assertions
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_service_tokens.yml"
+          - --extra-vars
+          - "{{ {'service_tokens_declared': [{'login': 'svc-example', 'name': 'example-automation'}]} | to_json }}"
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      failed_when: false
+      register: service_tokens_api_failure_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the failure message is useful and excludes secret request data
+      ansible.builtin.assert:
+        that:
+          - service_tokens_api_failure_run.rc != 0
+          - >-
+            (service_tokens_api_failure_run.stdout ~ service_tokens_api_failure_run.stderr)
+            is search('HTTP status 403 for GET /users')
+          - >-
+            (service_tokens_api_failure_run.stdout ~ service_tokens_api_failure_run.stderr)
+            is search('error=Forbidden')
+          - >-
+            'error_description=Token [REDACTED] was rejected' in
+            (service_tokens_api_failure_run.stdout ~ service_tokens_api_failure_run.stderr)
+          - >-
+            youtrack_api_key not in
+            (service_tokens_api_failure_run.stdout ~ service_tokens_api_failure_run.stderr)
+          - >-
+            '/users?' not in
+            (service_tokens_api_failure_run.stdout ~ service_tokens_api_failure_run.stderr)
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)
+            == ['GET']
+          - >-
+            (stub_journal_response.json.requests | reverse | map(attribute='request.url') | list)
+            == ['/hub/api/rest/users?query=login:%20svc-example&fields=id,login']
+          - stub_writes | length == 0
+        fail_msg: "An API lookup failure exposed unsafe output or missed its safe diagnostic."

@@ -5,9 +5,27 @@
   ansible.builtin.validate_argument_spec:
     argument_spec: "{{ argspec_options[argspec_case.role] }}"
     provided_arguments: "{{ argspec_case.provided }}"
+  when: argspec_case.role == 'hub_roles'
+  vars:
+    youtrack_url: "{{ argspec_case.provided.youtrack_url }}"
   no_log: true
-  register: argspec_result
+  register: argspec_result_hub_roles
   failed_when: false
+
+- name: Validate the arguments of cases without a Hub URL default
+  ansible.builtin.validate_argument_spec:
+    argument_spec: "{{ argspec_options[argspec_case.role] }}"
+    provided_arguments: "{{ argspec_case.provided }}"
+  when: argspec_case.role != 'hub_roles'
+  no_log: true
+  register: argspec_result_other
+  failed_when: false
+
+- name: Select the validation result for the case
+  ansible.builtin.set_fact:
+    argspec_result: >-
+      {{ argspec_result_hub_roles if argspec_case.role == 'hub_roles' else argspec_result_other }}
+  no_log: true
 
 - name: Confirm the outcome of the case
   ansible.builtin.assert:
