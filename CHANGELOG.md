@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.2](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.12.1...v0.12.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **apps:** show the issue ID and the closer reason in the closure log ([#64](https://github.com/jpe-ansible/ansible-youtrack/issues/64)) ([6b98e83](https://github.com/jpe-ansible/ansible-youtrack/commit/6b98e838229e4f0b136594b562e3a2d7834dd589))
+
 ## [0.12.1](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.12.0...v0.12.1) (2026-12-19)
 
 
