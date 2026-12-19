@@ -43,6 +43,11 @@ argument_specs:
             type: str
             required: true
             description: Full name to set when creating the service user.
+          exclusive:
+            type: bool
+            required: false
+            default: false
+            description: Remove role assignments this user holds that are not listed in roles.
           roles:
             type: list
             elements: dict

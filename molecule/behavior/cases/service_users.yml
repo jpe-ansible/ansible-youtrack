@@ -613,3 +613,676 @@
             == ['/hub/api/rest/users?query=login:%20svc-example&fields=id,login,name']
           - stub_writes | length == 0
         fail_msg: "Check mode did not report and skip the project assignment for a new user."
+- name: Case service_users - exclusive removes an undeclared global Hub role
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for an exclusive service user with a global role
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                skip: 0
+                top: 100
+                total: 1
+                users: [{id: hub-user-1, login: svc-example, name: Example Automation}]
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-example}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request: {method: GET, urlPath: /hub/api/rest/projects/global}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {id: global-project-1, key: GLOBAL, global: true}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                skip: 0
+                top: 100
+                total: 1
+                projectroles:
+                  - id: hub-assignment-1
+                    role: {id: contributor-role, name: Contributor}
+                    project: {id: global-project-1}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "1"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 1, top: 100, total: 1, projectroles: []}
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: []
+          - request:
+              method: DELETE
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles/hub-assignment-1
+            response:
+              status: 204
+              headers: "{{ stub_json }}"
+        service_users_expected_created: []
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role
+      ansible.builtin.include_role:
+        name: service_users
+      vars:
+        service_users_declared:
+          - login: svc-example
+            full_name: Example Automation
+            exclusive: true
+            roles: []
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert only the exclusive user's undeclared global role was removed
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 1
+          - stub_writes[0].request.method == 'DELETE'
+          - stub_writes[0].request.url == '/hub/api/rest/users/hub-user-1/projectroles/hub-assignment-1'
+          - service_users_created == []
+        fail_msg: The exclusive Hub role cleanup did not target the declared service user assignment.
+
+- name: Case service_users - exclusive removes an undeclared project role
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for an exclusive service user with a project role
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, users: [{id: hub-user-1, login: svc-example}]}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-example}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request: {method: GET, urlPath: /hub/api/rest/projects/global}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {id: global-project-1, key: GLOBAL, global: true}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 0, projectroles: []}
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: project-1, shortName: DEMO}]
+          - request:
+              method: GET
+              urlPath: /api/assignedRoles
+              queryParameters:
+                query: {equalTo: "scope: project-1!"}
+                "$skip": {equalTo: "0"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: project-assignment-1
+                  role: {id: contributor-role, name: Contributor}
+                  holder: {id: youtrack-user-1, $type: User}
+                  scope: {id: project-1, project: {id: project-1}}
+                # An assignment in another project must be left alone even if the server returns it here.
+                - id: other-project-assignment
+                  role: {id: contributor-role, name: Contributor}
+                  holder: {id: youtrack-user-1, $type: User}
+                  scope: {id: project-2, project: {id: project-2}}
+          - request:
+              method: DELETE
+              urlPath: /api/assignedRoles/project-assignment-1
+            response:
+              status: 204
+              headers: "{{ stub_json }}"
+        service_users_expected_created: []
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role
+      ansible.builtin.include_role:
+        name: service_users
+      vars:
+        service_users_declared:
+          - login: svc-example
+            full_name: Example Automation
+            exclusive: true
+            roles: []
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the exact user's undeclared project role was removed
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 1
+          - stub_writes[0].request.method == 'DELETE'
+          - stub_writes[0].request.url == '/api/assignedRoles/project-assignment-1'
+          - service_users_created == []
+        fail_msg: The exclusive YouTrack cleanup did not target the declared user's project assignment.
+
+- name: Case service_users - a non-exclusive user keeps undeclared assignments
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for a non-exclusive service user
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, users: [{id: hub-user-1, login: svc-example}]}
+        service_users_expected_created: []
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role
+      ansible.builtin.include_role:
+        name: service_users
+      vars:
+        service_users_declared:
+          - login: svc-example
+            full_name: Example Automation
+            roles: []
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert a non-exclusive user assignment is not inspected or changed
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+          - (stub_journal_response.json.requests | map(attribute='request.method') | list) == ['GET']
+          - service_users_created == []
+        fail_msg: A user without exclusive true was changed.
+
+- name: Case service_users - an assignment held by another user or group is untouched
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings with other-user and group assignments in a project
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, users: [{id: hub-user-1, login: svc-example}]}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-example}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request: {method: GET, urlPath: /hub/api/rest/projects/global}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {id: global-project-1, key: GLOBAL, global: true}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 0, projectroles: []}
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: project-1, shortName: DEMO}]
+          - request:
+              method: GET
+              urlPath: /api/assignedRoles
+              queryParameters:
+                query: {equalTo: "scope: project-1!"}
+                "$skip": {equalTo: "0"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: other-user-assignment
+                  role: {id: contributor-role, name: Contributor}
+                  holder: {id: another-user, $type: User}
+                  scope: {id: project-1, project: {id: project-1}}
+                - id: group-assignment
+                  role: {id: contributor-role, name: Contributor}
+                  holder: {id: youtrack-user-1, $type: Group}
+                  scope: {id: project-1, project: {id: project-1}}
+        service_users_expected_created: []
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role
+      ansible.builtin.include_role:
+        name: service_users
+      vars:
+        service_users_declared:
+          - login: svc-example
+            full_name: Example Automation
+            exclusive: true
+            roles: []
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert neither another user nor a group assignment was removed
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+          - stub_writes | selectattr('request.method', 'equalto', 'DELETE') | list | length == 0
+          - service_users_created == []
+        fail_msg: Exclusive cleanup removed an assignment held by another account.
+
+- name: Case service_users - check mode reports removals without removing assignments
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for check-mode removal reporting
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, users: [{id: hub-user-1, login: svc-example}]}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-example}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request: {method: GET, urlPath: /hub/api/rest/projects/global}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {id: global-project-1, key: GLOBAL, global: true}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                skip: 0
+                top: 100
+                total: 1
+                projectroles:
+                  - id: hub-assignment-1
+                    role: {id: contributor-role, name: Contributor}
+                    project: {id: global-project-1}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "1"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 1, top: 100, total: 1, projectroles: []}
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: project-1, shortName: DEMO}]
+          - request:
+              method: GET
+              urlPath: /api/assignedRoles
+              queryParameters:
+                query: {equalTo: "scope: project-1!"}
+                "$skip": {equalTo: "0"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: project-assignment-1
+                  role: {id: contributor-role, name: Contributor}
+                  holder: {id: youtrack-user-1, $type: User}
+                  scope: {id: project-1, project: {id: project-1}}
+        service_users_expected_created: []
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role in check mode and retain its result
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_service_users.yml"
+          - --check
+          - --extra-vars
+          - >-
+            {{
+              {
+                'service_users_declared': [{
+                  'login': 'svc-example',
+                  'full_name': 'Example Automation',
+                  'exclusive': true,
+                  'roles': []
+                }]
+              } | to_json
+            }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      failed_when: false
+      register: service_users_exclusive_check_mode_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert check mode reports both assignments without writing
+      ansible.builtin.assert:
+        that:
+          - service_users_exclusive_check_mode_run.rc == 0
+          - >-
+            (service_users_exclusive_check_mode_run.stdout ~ service_users_exclusive_check_mode_run.stderr)
+            is search('Would remove Hub role Contributor globally from service user svc-example')
+          - >-
+            (service_users_exclusive_check_mode_run.stdout ~ service_users_exclusive_check_mode_run.stderr)
+            is search('Would remove YouTrack role Contributor from project DEMO for service user svc-example')
+          - stub_writes | length == 0
+        fail_msg: Check mode did not report both exclusive role removals without writing.
+
+- name: Case service_users - exclusive roles declared for the user survive reconciliation
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for declared and undeclared exclusive assignments
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, users: [{id: hub-user-1, login: svc-example}]}
+          - request: {method: GET, urlPath: /hub/api/rest/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, roles: [{id: hub-reader-role, name: Reader}]}
+          - request: {method: GET, urlPath: /hub/api/rest/projects/global}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {id: global-project-1, key: GLOBAL, global: true}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                skip: 0
+                top: 100
+                total: 2
+                projectroles:
+                  - id: hub-declared-assignment
+                    role: {id: hub-reader-role, name: Reader}
+                    project: {id: global-project-1}
+                  - id: hub-undeclared-assignment
+                    role: {id: hub-contributor-role, name: Contributor}
+                    project: {id: global-project-1}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "2"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 2, top: 100, total: 2, projectroles: []}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-example}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request:
+              method: GET
+              urlPath: /api/roles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: project-viewer-role, name: Project Viewer}]
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: project-1, shortName: DEMO}]
+          - request:
+              method: GET
+              urlPath: /api/assignedRoles
+              queryParameters:
+                query: {equalTo: "scope: project-1!"}
+                "$skip": {equalTo: "0"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: project-declared-assignment
+                  role: {id: project-viewer-role, name: Project Viewer}
+                  holder: {id: youtrack-user-1, $type: User}
+                  scope: {id: project-1, project: {id: project-1}}
+                - id: project-undeclared-assignment
+                  role: {id: project-contributor-role, name: Contributor}
+                  holder: {id: youtrack-user-1, $type: User}
+                  scope: {id: project-1, project: {id: project-1}}
+          - request:
+              method: DELETE
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles/hub-undeclared-assignment
+            response:
+              status: 204
+              headers: "{{ stub_json }}"
+          - request:
+              method: DELETE
+              urlPath: /api/assignedRoles/project-undeclared-assignment
+            response:
+              status: 204
+              headers: "{{ stub_json }}"
+        service_users_expected_created: []
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role
+      ansible.builtin.include_role:
+        name: service_users
+      vars:
+        service_users_declared:
+          - login: svc-example
+            full_name: Example Automation
+            exclusive: true
+            roles:
+              - role: Reader
+              - role: Project Viewer
+                project: DEMO
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert only undeclared assignments were removed
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 2
+          - stub_writes | map(attribute='request.method') | list == ['DELETE', 'DELETE']
+          - >-
+            (stub_writes | map(attribute='request.url') | list)
+            == ['/hub/api/rest/users/hub-user-1/projectroles/hub-undeclared-assignment',
+                '/api/assignedRoles/project-undeclared-assignment']
+          - service_users_created == []
+        fail_msg: Exclusive reconciliation changed a declared assignment or missed an undeclared assignment.
+
+- name: Case service_users - failed exclusive project role removal stops the run
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load mappings for a failed exclusive project role removal
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /hub/api/rest/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 1, users: [{id: hub-user-1, login: svc-example}]}
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-example}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request: {method: GET, urlPath: /hub/api/rest/projects/global}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {id: global-project-1, key: GLOBAL, global: true}
+          - request:
+              method: GET
+              urlPath: /hub/api/rest/users/hub-user-1/projectroles
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {skip: 0, top: 100, total: 0, projectroles: []}
+          - request:
+              method: GET
+              urlPath: /api/admin/projects
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: project-1, shortName: DEMO}]
+          - request:
+              method: GET
+              urlPath: /api/assignedRoles
+              queryParameters:
+                query: {equalTo: "scope: project-1!"}
+                "$skip": {equalTo: "0"}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: project-assignment-1
+                  role: {id: contributor-role, name: Contributor}
+                  holder: {id: youtrack-user-1, $type: User}
+                  scope: {id: project-1, project: {id: project-1}}
+          - request:
+              method: DELETE
+              urlPath: /api/assignedRoles/project-assignment-1
+            response:
+              status: 500
+              headers: "{{ stub_json }}"
+              jsonBody: {error: removal failed}
+        service_users_expected_created: []
+        service_users_exclusive_project_remove_error: ""
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role and retain its failure
+      block:
+        - name: Run the service_users role
+          ansible.builtin.include_role:
+            name: service_users
+          vars:
+            service_users_declared:
+              - login: svc-example
+                full_name: Example Automation
+                exclusive: true
+                roles: []
+      rescue:
+        - name: Keep the exclusive removal error
+          ansible.builtin.set_fact:
+            service_users_exclusive_project_remove_error: "{{ ansible_failed_result.msg | default('') }}"
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the failed removal stopped the role run
+      ansible.builtin.assert:
+        that:
+          - service_users_exclusive_project_remove_error is search('500')
+          - stub_writes | length == 1
+          - stub_writes[0].request.method == 'DELETE'
+          - stub_writes[0].request.url == '/api/assignedRoles/project-assignment-1'
+        fail_msg: The exclusive role run did not stop with the failed project role removal's HTTP status.
+
+- name: Case service_users - exclusive reconciliation refuses the Hub administrator before writes
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load empty mappings for the protected Hub administrator
+      ansible.builtin.set_fact:
+        stub_mappings: []
+        service_users_expected_created: []
+        service_users_admin_exclusive_error: ""
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the service_users role and retain its failure
+      block:
+        - name: Run the service_users role
+          ansible.builtin.include_role:
+            name: service_users
+          vars:
+            service_users_declared:
+              - login: admin
+                full_name: Hub Administrator
+                exclusive: true
+                roles:
+                  - role: Missing Role
+      rescue:
+        - name: Keep the administrator refusal
+          ansible.builtin.set_fact:
+            service_users_admin_exclusive_error: "{{ ansible_failed_result.msg | default('') }}"
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the administrator was refused before any API write
+      ansible.builtin.assert:
+        that:
+          - service_users_admin_exclusive_error is search('Hub administrator')
+          - stub_reads | length == 0
+          - stub_writes | length == 0
+        fail_msg: Exclusive reconciliation did not refuse the administrator before making API requests.

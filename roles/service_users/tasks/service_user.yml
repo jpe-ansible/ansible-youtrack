@@ -1,4 +1,11 @@
 ---
+- name: Stop before exclusive role reconciliation can target the Hub administrator
+  ansible.builtin.assert:
+    that:
+      - service_users_item.login != 'admin'
+    fail_msg: Exclusive role reconciliation does not target the Hub administrator.
+  when: service_users_item.exclusive | default(false) | bool
+
 - name: Reset the current Hub user ID
   ansible.builtin.set_fact:
     service_users_current_user_id: ""
@@ -127,3 +134,9 @@
     label: >-
       {{ service_users_role_item.role }}
       {{ 'globally' if service_users_role_item.project is not defined else 'in ' ~ service_users_role_item.project }}
+
+- name: Reconcile undeclared roles for an exclusive service user
+  ansible.builtin.include_tasks: exclusive_roles.yml
+  when:
+    - service_users_item.exclusive | default(false) | bool
+    - service_users_current_user_id | length > 0
