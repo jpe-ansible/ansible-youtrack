@@ -111,7 +111,7 @@
     apps_project_names: >-
       {{ apps_projects
          if apps_projects is not none
-         else ((apps_project_result.stdout | from_json).items | map(attribute='shortName') | list) }}
+         else ((apps_project_result.stdout | from_json)['items'] | map(attribute='shortName') | list) }}
 
 - name: Assert the selected projects are a list
   ansible.builtin.assert:
