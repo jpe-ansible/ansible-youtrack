@@ -22,12 +22,18 @@ argument_specs:
         type: str
         required: false
         description: Hub REST base URL. Defaults to youtrack_url followed by /hub/api/rest. No trailing slash.
+      service_users_youtrack_api_key:
+        type: str
+        required: false
+        no_log: true
+        description: >-
+          Credential for YouTrack API calls that assign project-scoped roles; defaults to youtrack_api_key.
       service_users_declared:
         type: list
         elements: dict
         required: false
         default: []
-        description: Hub service users and the roles they must hold.
+        description: Service users and the roles they must hold globally or in project scopes.
         options:
           login:
             type: str
@@ -41,12 +47,12 @@ argument_specs:
             type: list
             elements: dict
             required: true
-            description: Hub roles to assign globally or in a project.
+            description: Roles to assign globally through Hub or in a project through YouTrack.
             options:
               role:
                 type: str
                 required: true
-                description: Exact name of an existing Hub role.
+                description: Exact name of an existing Hub role globally or YouTrack role in a project.
               project:
                 type: str
                 required: false

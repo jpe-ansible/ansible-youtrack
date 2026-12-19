@@ -42,13 +42,15 @@ The service user role runs before `service_tokens` so the account exists before 
 | --- | --- | --- | --- | --- |
 | `youtrack_url` | str | Yes | None | Base URL of the YouTrack server, for example `https://youtrack.example.com`. No trailing slash. |
 | `youtrack_api_key` | str | Yes | None | Permanent token of a Hub administrator. Sent as a bearer token and never logged. |
+| `service_users_youtrack_api_key` | str | No | `{{ youtrack_api_key }}` | Credential for YouTrack API calls that assign project-scoped roles; defaults to `youtrack_api_key`. |
 | `youtrack_validate_certs` | bool | No | `true` | Verify the server certificate. Set to `false` only for a test server with a self-signed certificate. |
 | `service_users_hub_url` | str | No | `{{ youtrack_url }}/hub/api/rest` | Hub REST base URL. No trailing slash. |
-| `service_users_declared` | list of dict | No | `[]` | Service users and the Hub roles they must hold. |
+| `service_users_declared` | list of dict | No | `[]` | Service users and the roles they must hold globally or in project scopes. |
 
 Each `service_users_declared` entry has `login` (str, required), `full_name` (str, required), and `roles` (list,
-required). Each role entry has `role` (str, required), the exact Hub role name, and `project` (str, optional), the
-project short name. Omit `project` to assign the role in the global project.
+required). Each role entry has `role` (str, required), the exact Hub role name for a global assignment or YouTrack role
+name for a project assignment, and `project` (str, optional), the project short name. Omit `project` to assign the role
+in the global project.
 
 ## Outputs
 
@@ -60,9 +62,12 @@ project short name. Omit `project` to assign the role in the global project.
 
 - Looks up users by exact login and creates missing users with `login` and `name` only. No password is set.
 - Adds only missing role assignments. Existing assignments and undeclared users and roles are left unchanged.
+- Project-scoped roles are assigned through the YouTrack REST API; global roles remain assigned through Hub.
 - Reads every page of a user's project roles and stops rather than acting on a partial list over 10000 entries.
 - The Hub token needs `Create User`, `Read User Full`, `Read Role`, and `Read Project Basic` permissions to create users,
-  resolve declared roles and projects, and add assignments.
+  resolve global roles and the global project, and add global assignments.
+- Project-scoped assignments use the YouTrack REST API and `service_users_youtrack_api_key` for user, role, project, and
+  assignment lookups and creation.
 - Every request that sends the API key suppresses task output.
 
 ## References

@@ -1,0 +1,179 @@
+---
+- name: Find the YouTrack service user by login
+  block:
+    - name: Request the YouTrack user matching the login
+      ansible.builtin.uri:
+        url: >-
+          {{ youtrack_url }}/api/users?query={{ service_users_item.login | urlencode }}&fields=id,login,$type
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ service_users_youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: service_users_youtrack_user_response
+  rescue:
+    - name: Stop when the YouTrack service user lookup fails
+      ansible.builtin.fail:
+        msg: >-
+          Finding YouTrack user {{ service_users_item.login }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the YouTrack user list from the response
+  ansible.builtin.set_fact:
+    service_users_youtrack_user_list: "{{ service_users_youtrack_user_response.json | default([]) }}"
+  no_log: true
+
+- name: Stop when the YouTrack user lookup does not return a list
+  ansible.builtin.assert:
+    that:
+      - service_users_youtrack_user_list is sequence
+      - service_users_youtrack_user_list is not string
+      - service_users_youtrack_user_list is not mapping
+    fail_msg: "Finding YouTrack user {{ service_users_item.login }} returned a response that is not a list."
+
+- name: Keep YouTrack users with the exact declared login
+  ansible.builtin.set_fact:
+    service_users_matching_youtrack_users: >-
+      {{ service_users_youtrack_user_list | selectattr('login', 'equalto', service_users_item.login) | list }}
+
+- name: Stop unless exactly one YouTrack user has the declared login
+  ansible.builtin.assert:
+    that:
+      - service_users_matching_youtrack_users | length == 1
+    fail_msg: >-
+      Expected exactly one YouTrack user with login {{ service_users_item.login }}; found
+      {{ service_users_matching_youtrack_users | length }}.
+
+- name: Stop when the matching YouTrack user has no ID or type
+  ansible.builtin.assert:
+    that:
+      - service_users_matching_youtrack_users[0].id is defined
+      - service_users_matching_youtrack_users[0].id | string | length > 0
+      - service_users_matching_youtrack_users[0]['$type'] is defined
+      - service_users_matching_youtrack_users[0]['$type'] | string | length > 0
+    fail_msg: >-
+      YouTrack user {{ service_users_item.login }} must include an ID and $type before a project role can be assigned.
+
+- name: Read YouTrack roles
+  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  vars:
+    service_users_youtrack_pages_url: "{{ youtrack_url }}/api/roles?fields=id,name"
+    service_users_youtrack_pages_label: roles
+    service_users_youtrack_pages_skip: 0
+    service_users_youtrack_pages_rows: []
+
+- name: Keep the complete YouTrack role list
+  ansible.builtin.set_fact:
+    service_users_youtrack_role_list: "{{ service_users_youtrack_pages_result }}"
+  no_log: true
+
+- name: Keep YouTrack roles with the exact declared name
+  ansible.builtin.set_fact:
+    service_users_matching_youtrack_roles: >-
+      {{ service_users_youtrack_role_list | selectattr('name', 'equalto', service_users_role_item.role) | list }}
+
+- name: Stop unless exactly one YouTrack role has the declared name
+  ansible.builtin.assert:
+    that:
+      - service_users_matching_youtrack_roles | length == 1
+    fail_msg: >-
+      Expected exactly one YouTrack role named {{ service_users_role_item.role }}; found
+      {{ service_users_matching_youtrack_roles | length }}.
+
+- name: Read YouTrack projects
+  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  vars:
+    service_users_youtrack_pages_url: "{{ youtrack_url }}/api/admin/projects?fields=id,shortName"
+    service_users_youtrack_pages_label: projects
+    service_users_youtrack_pages_skip: 0
+    service_users_youtrack_pages_rows: []
+
+- name: Keep the complete YouTrack project list
+  ansible.builtin.set_fact:
+    service_users_youtrack_project_list: "{{ service_users_youtrack_pages_result }}"
+  no_log: true
+
+- name: Keep YouTrack projects with the exact declared short name
+  ansible.builtin.set_fact:
+    service_users_matching_youtrack_projects: >-
+      {{ service_users_youtrack_project_list
+         | selectattr('shortName', 'equalto', service_users_role_item.project) | list }}
+
+- name: Stop unless exactly one YouTrack project has the declared short name
+  ansible.builtin.assert:
+    that:
+      - service_users_matching_youtrack_projects | length == 1
+    fail_msg: >-
+      Expected exactly one YouTrack project with short name {{ service_users_role_item.project }}; found
+      {{ service_users_matching_youtrack_projects | length }}.
+
+- name: Read YouTrack role assignments at the exact project scope
+  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  vars:
+    service_users_youtrack_pages_url: >-
+      {{ youtrack_url ~ '/api/assignedRoles?query=scope:%20'
+         ~ service_users_matching_youtrack_projects[0].id ~ '!&fields=id,role(id,name),holder(id),scope(id)' }}
+    service_users_youtrack_pages_label: assignments for project {{ service_users_role_item.project }}
+    service_users_youtrack_pages_skip: 0
+    service_users_youtrack_pages_rows: []
+
+- name: Keep the assignments at the exact YouTrack project scope
+  ansible.builtin.set_fact:
+    service_users_youtrack_assignment_list: "{{ service_users_youtrack_pages_result }}"
+  no_log: true
+
+- name: Keep the matching YouTrack service user role assignment
+  ansible.builtin.set_fact:
+    service_users_matching_youtrack_assignments: >-
+      {{ service_users_youtrack_assignment_list
+         | selectattr('holder.id', 'equalto', service_users_matching_youtrack_users[0].id)
+         | selectattr('role.id', 'equalto', service_users_matching_youtrack_roles[0].id) | list }}
+
+- name: Report the missing YouTrack role assignment check mode would add
+  ansible.builtin.debug:
+    msg: >-
+      Would assign YouTrack role {{ service_users_role_item.role }} in project {{ service_users_role_item.project }}
+      to service user {{ service_users_item.login }}.
+  when:
+    - ansible_check_mode
+    - service_users_matching_youtrack_assignments | length == 0
+
+- name: Add the missing YouTrack role assignment to the service user
+  when:
+    - not ansible_check_mode
+    - service_users_matching_youtrack_assignments | length == 0
+  block:
+    - name: Request the new YouTrack project role assignment
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}/api/assignedRoles"
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ service_users_youtrack_api_key }}"
+        body_format: json
+        body:
+          scope:
+            project:
+              id: "{{ service_users_matching_youtrack_projects[0].id }}"
+            $type: ProjectScope
+          holder:
+            id: "{{ service_users_matching_youtrack_users[0].id }}"
+            $type: "{{ service_users_matching_youtrack_users[0]['$type'] }}"
+          role:
+            id: "{{ service_users_matching_youtrack_roles[0].id }}"
+          $type: AssignedRole
+        status_code: [200, 201]
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      changed_when: true
+      no_log: true
+  rescue:
+    - name: Stop when the YouTrack role assignment cannot be added
+      ansible.builtin.fail:
+        msg: >-
+          Assigning YouTrack role {{ service_users_role_item.role }} to service user {{ service_users_item.login }}
+          in project {{ service_users_role_item.project }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.

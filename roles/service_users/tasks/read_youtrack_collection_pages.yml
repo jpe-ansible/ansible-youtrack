@@ -1,0 +1,71 @@
+---
+- name: Stop when the YouTrack list exceeds the read limit for {{ service_users_youtrack_pages_label }}
+  ansible.builtin.fail:
+    msg: >-
+      The YouTrack {{ service_users_youtrack_pages_label }} list exceeded 10000 entries. The run stopped rather than
+      act on a partial list.
+  when: service_users_youtrack_pages_skip | int > 10000
+
+- name: Read one page of YouTrack {{ service_users_youtrack_pages_label }}
+  block:
+    - name: Request a page of YouTrack {{ service_users_youtrack_pages_label }}
+      ansible.builtin.uri:
+        url: >-
+          {{ service_users_youtrack_pages_url }}&$top=100&$skip={{ service_users_youtrack_pages_skip }}
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ service_users_youtrack_api_key }}"
+        validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: service_users_youtrack_pages_response
+  rescue:
+    - name: Stop when the YouTrack list cannot be read for {{ service_users_youtrack_pages_label }}
+      ansible.builtin.fail:
+        msg: >-
+          Reading YouTrack {{ service_users_youtrack_pages_label }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+
+- name: Keep the current YouTrack page for {{ service_users_youtrack_pages_label }}
+  ansible.builtin.set_fact:
+    service_users_youtrack_pages_current: "{{ service_users_youtrack_pages_response.json | default(none) }}"
+  no_log: true
+
+- name: Stop when the YouTrack response is not a list for {{ service_users_youtrack_pages_label }}
+  ansible.builtin.assert:
+    that:
+      - service_users_youtrack_pages_current is sequence
+      - service_users_youtrack_pages_current is not string
+      - service_users_youtrack_pages_current is not mapping
+    fail_msg: >-
+      Reading YouTrack {{ service_users_youtrack_pages_label }} returned a response that is not a list.
+
+- name: Keep the complete YouTrack list when the page is empty for {{ service_users_youtrack_pages_label }}
+  ansible.builtin.set_fact:
+    service_users_youtrack_pages_result: "{{ service_users_youtrack_pages_rows }}"
+  when: service_users_youtrack_pages_current | length == 0
+
+- name: Keep the current YouTrack page and offset for {{ service_users_youtrack_pages_label }}
+  ansible.builtin.set_fact:
+    service_users_youtrack_pages_next_rows: >-
+      {{ service_users_youtrack_pages_rows + service_users_youtrack_pages_current }}
+    service_users_youtrack_pages_next_skip: >-
+      {{ service_users_youtrack_pages_skip | int + service_users_youtrack_pages_current | length }}
+  when: service_users_youtrack_pages_current | length > 0
+  no_log: true
+
+- name: Keep the complete YouTrack list when the page is short for {{ service_users_youtrack_pages_label }}
+  ansible.builtin.set_fact:
+    service_users_youtrack_pages_result: "{{ service_users_youtrack_pages_next_rows }}"
+  when:
+    - service_users_youtrack_pages_current | length > 0
+    - service_users_youtrack_pages_current | length < 100
+
+- name: Read the next page of YouTrack {{ service_users_youtrack_pages_label }}
+  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  when: service_users_youtrack_pages_current | length >= 100
+  vars:
+    service_users_youtrack_pages_skip: "{{ service_users_youtrack_pages_next_skip }}"
+    service_users_youtrack_pages_rows: "{{ service_users_youtrack_pages_next_rows }}"
