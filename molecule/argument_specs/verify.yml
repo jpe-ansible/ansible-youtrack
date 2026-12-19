@@ -3,6 +3,7 @@
   hosts: all
   gather_facts: false
   vars:
+    youtrack_url: https://youtrack.example.com
     argspec_options:
       bundles: "{{ argspec_bundles.argument_specs.main.options }}"
       custom_fields: "{{ argspec_custom_fields.argument_specs.main.options }}"

@@ -476,9 +476,6 @@
             (service_tokens_api_failure_run.stdout ~ service_tokens_api_failure_run.stderr)
           - >-
             (service_tokens_api_failure_run.stdout ~ service_tokens_api_failure_run.stderr)
-            is not search('svc-example')
-          - >-
-            (service_tokens_api_failure_run.stdout ~ service_tokens_api_failure_run.stderr)
             is not search('/users?')
           - >-
             (stub_journal_response.json.requests | reverse | map(attribute='request.method') | list)

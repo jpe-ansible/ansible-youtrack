@@ -26,10 +26,18 @@
     msg: >-
       HTTP status {{ service_tokens_user_response.status | default('unknown') }} for GET /users.
       {% if service_tokens_user_response.json is mapping and service_tokens_user_response.json.error is defined %}
-      error={{ service_tokens_user_response.json.error | string | replace(youtrack_api_key | string, '[REDACTED]') }}
+      error={{
+        service_tokens_user_response.json.error
+        | string
+        | replace(youtrack_api_key | string, '[REDACTED]')
+      }}
       {% endif %}
       {% if service_tokens_user_response.json is mapping and service_tokens_user_response.json.error_description is defined %}
-      error_description={{ service_tokens_user_response.json.error_description | string | replace(youtrack_api_key | string, '[REDACTED]') }}
+      error_description={{
+        service_tokens_user_response.json.error_description
+        | string
+        | replace(youtrack_api_key | string, '[REDACTED]')
+      }}
       {% endif %}
   when: service_tokens_user_response.status | default(0) != 200
 
@@ -93,10 +101,18 @@
     msg: >-
       HTTP status {{ service_tokens_service_response.status | default('unknown') }} for GET /services.
       {% if service_tokens_service_response.json is mapping and service_tokens_service_response.json.error is defined %}
-      error={{ service_tokens_service_response.json.error | string | replace(youtrack_api_key | string, '[REDACTED]') }}
+      error={{
+        service_tokens_service_response.json.error
+        | string
+        | replace(youtrack_api_key | string, '[REDACTED]')
+      }}
       {% endif %}
       {% if service_tokens_service_response.json is mapping and service_tokens_service_response.json.error_description is defined %}
-      error_description={{ service_tokens_service_response.json.error_description | string | replace(youtrack_api_key | string, '[REDACTED]') }}
+      error_description={{
+        service_tokens_service_response.json.error_description
+        | string
+        | replace(youtrack_api_key | string, '[REDACTED]')
+      }}
       {% endif %}
   when:
     - service_tokens_resolved_service_id | length == 0
