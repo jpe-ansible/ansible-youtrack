@@ -9,6 +9,20 @@ function escapeSlackText(value) {
     .replace(/>/g, '&gt;');
 }
 
+function cut(value, limit) {
+  const text = String(value || '').replace(/[\r\n\t\u2028\u2029]+/g, ' ').trim();
+  return text.length > limit ? `${text.slice(0, limit - 1).trimEnd()}…` : text;
+}
+
+// Slack event marks from the shared output format: one per resolved state.
+function stateMark(stateName) {
+  const name = String(stateName || '').toLowerCase();
+  if (name.startsWith('won') || name.startsWith('can\'t') || name === 'incomplete') return '🚫';
+  if (name.startsWith('cancel') || name === 'obsolete') return '⛔';
+  if (name.startsWith('duplicate')) return '🔁';
+  return '✅';
+}
+
 // Acceptance-run fixtures carry a clerk-acceptance-<run> tag and are not logged.
 function isAcceptanceFixture(issue) {
   let tagged = false;
@@ -44,17 +58,20 @@ exports.rule = entities.Issue.onChange({
         });
       }
 
+      // Look-alike glyphs keep reason text from opening or closing mrkdwn formatting.
       const reason = newestComment
-        ? escapeSlackText(String(newestComment.text || '').replace(/[\r\n\t\u2028\u2029]+/g, ' ').slice(0, 200))
-        : 'none';
+        ? escapeSlackText(cut(newestComment.text, 140)).replace(/_/g, '＿').replace(/\*/g, '∗').replace(/~/g, '∼').replace(/`/g, 'ˋ')
+        : '';
       const duplicateIssues = issue.links['duplicates'];
       const duplicate = duplicateIssues && duplicateIssues.isNotEmpty()
         ? duplicateIssues.first()
         : null;
-      const duplicateText = duplicate
-        ? ` · <${duplicate.url}|dup of ${duplicate.id}>`
-        : '';
-      const message = `:lock: <${issue.url}|${issue.id}> ${escapeSlackText(issue.summary)} → ${issue.fields.State.name} · by ${ctx.currentUser.login} · reason: ${reason}${duplicateText}`;
+      const stateName = issue.fields.State.name;
+      const actor = String(ctx.currentUser.login || '').replace(/^svc-ai-/, '');
+      const details = [stateName, actor];
+      if (reason) details.push(`_${reason}_`);
+      if (duplicate) details.push(`dup of <${duplicate.url}|${duplicate.id}>`);
+      const message = `${stateMark(stateName)} <${issue.url}|${issue.id}> ${escapeSlackText(cut(issue.summary, 60))}\n${details.filter(Boolean).join(' · ')}`;
 
       const connection = new http.Connection('https://slack.com/api');
       connection.bearerAuth(ctx.settings.slack_token);
