@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.12.2...v0.13.0) (2026-12-20)
+
+
+### Features
+
+* **apps:** post closures in the shared two-line Slack event format ([#66](https://github.com/jpe-ansible/ansible-youtrack/issues/66)) ([84d48e8](https://github.com/jpe-ansible/ansible-youtrack/commit/84d48e815a67d54a95cc65ac53a3e78c99e1526b))
+
 ## [0.12.2](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.12.1...v0.12.2) (2026-12-19)
 
 
