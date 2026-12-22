@@ -57,6 +57,8 @@
       - ansible-playbook
       - "{{ playbook_dir }}/run_service_users.yml"
       - --extra-vars
+      - '{"service_users_apply_no_log": true}'
+      - --extra-vars
       - >-
         {{ {'service_users_declared': [{'login': 'svc-example', 'full_name': 'Example Automation',
                                         'roles': [], 'teams': ['DEMO']}]} | to_json }}
@@ -74,6 +76,7 @@
   ansible.builtin.assert:
     that:
       - (team_case_run.rc == 0) == team_case_allowed
+      - "'Teams of DEMO hold roles: Team Role' in team_case_run.stdout"
       - >-
         stub_writes | map(attribute='request.url') | list
         == (['/hub/api/rest/usergroups/ring-1/users?fields=id'] if team_case_allowed else [])
