@@ -10,6 +10,8 @@
     - name: Run the service_users role
       ansible.builtin.include_role:
         name: service_users
+        apply:
+          no_log: "{{ service_users_apply_no_log | default(false) }}"
 
     - name: Assert the service user output facts
       ansible.builtin.assert:

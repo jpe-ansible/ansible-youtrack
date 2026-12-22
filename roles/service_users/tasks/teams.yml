@@ -57,12 +57,16 @@
          | map(attribute='0.name') | unique | list }}
 
 - name: Report the roles joining the teams would grant
+  # Names and roles only; visible even when the caller applies no_log to the role.
+  no_log: false
   ansible.builtin.debug:
     msg: >-
       Teams of {{ service_users_item.teams | join(', ') }} hold roles:
       {{ service_users_team_role_names | unique | join(', ') | default('none', true) }}.
 
 - name: Stop before a team grants delete permissions
+  # Names and roles only; visible even when the caller applies no_log to the role.
+  no_log: false
   ansible.builtin.assert:
     that:
       - service_users_team_delete_roles | length == 0
@@ -95,6 +99,8 @@
          | list }}
 
 - name: Report the team memberships check mode would add
+  # Names and roles only; visible even when the caller applies no_log to the role.
+  no_log: false
   ansible.builtin.debug:
     msg: "Would add {{ service_users_item.login }} to team {{ service_users_team.team.name }}."
   loop: "{{ service_users_missing_teams }}"
