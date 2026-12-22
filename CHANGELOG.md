@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.14.0...v0.14.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **service_users:** show the team report when the caller sets no_log ([#71](https://github.com/jpe-ansible/ansible-youtrack/issues/71)) ([7ae9871](https://github.com/jpe-ansible/ansible-youtrack/commit/7ae9871f823a089bf83325e1f71c8fa404809a24))
+
 ## [0.14.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.13.0...v0.14.0) (2026-12-22)
 
 
