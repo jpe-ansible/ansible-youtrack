@@ -1,0 +1,15 @@
+---
+- name: Add the service user to team {{ service_users_team.team.name }}
+  ansible.builtin.uri:
+    url: "{{ service_users_hub_url }}/usergroups/{{ service_users_team.team.ringId }}/users?fields=id"
+    method: POST
+    headers:
+      Accept: application/json
+      Authorization: "Bearer {{ youtrack_api_key }}"
+    body_format: json
+    body:
+      id: "{{ service_users_current_user_id }}"
+    status_code: [200, 201]
+    validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+  changed_when: true
+  no_log: true

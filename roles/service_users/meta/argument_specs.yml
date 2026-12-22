@@ -43,6 +43,14 @@ argument_specs:
             type: str
             required: true
             description: Full name to set when creating the service user.
+          teams:
+            type: list
+            elements: str
+            required: false
+            default: []
+            description: >-
+              Short names of projects whose team the user joins. The run stops before adding any membership when one of
+              those teams holds a role with a delete permission. Memberships are never removed.
           exclusive:
             type: bool
             required: false

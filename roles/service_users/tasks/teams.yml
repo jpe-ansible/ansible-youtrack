@@ -1,0 +1,112 @@
+---
+- name: Read YouTrack projects and their teams
+  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  vars:
+    service_users_youtrack_pages_url: "{{ youtrack_url }}/api/admin/projects?fields=id,shortName,team(id,name,ringId)"
+    service_users_youtrack_pages_label: project teams
+    service_users_youtrack_pages_skip: 0
+    service_users_youtrack_pages_rows: []
+
+- name: Keep the projects and the declared teams
+  ansible.builtin.set_fact:
+    service_users_team_projects: "{{ service_users_youtrack_pages_result }}"
+    service_users_teams: >-
+      {{ service_users_youtrack_pages_result | selectattr('shortName', 'in', service_users_item.teams) | list }}
+    service_users_team_role_names: []
+
+- name: Stop unless every declared team project exists and has a team
+  ansible.builtin.assert:
+    that:
+      - service_users_teams | length == service_users_item.teams | unique | length
+      - service_users_teams | selectattr('team.id', 'defined') | list | length == service_users_teams | length
+      - service_users_teams | selectattr('team.ringId', 'defined') | list | length == service_users_teams | length
+    fail_msg: "A project named in teams for {{ service_users_item.login }} was not found or has no team."
+
+- name: Collect the roles the declared teams hold in any project
+  ansible.builtin.include_tasks: team_project_assignments.yml
+  loop: "{{ service_users_team_projects }}"
+  loop_control:
+    loop_var: service_users_team_project
+    label: "{{ service_users_team_project.shortName }}"
+
+- name: Collect the roles the declared teams hold in Hub
+  ansible.builtin.include_tasks: team_hub_roles.yml
+  loop: "{{ service_users_teams }}"
+  loop_control:
+    loop_var: service_users_team
+    label: "{{ service_users_team.shortName }}"
+
+- name: Read YouTrack roles and their permissions
+  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  vars:
+    service_users_youtrack_pages_url: "{{ youtrack_url }}/api/roles?fields=id,name,permissions(key)"
+    service_users_youtrack_pages_label: role permissions
+    service_users_youtrack_pages_skip: 0
+    service_users_youtrack_pages_rows: []
+
+- name: Keep the team roles that are unknown or can delete
+  ansible.builtin.set_fact:
+    service_users_team_unknown_roles: >-
+      {{ service_users_team_role_names | unique
+         | difference(service_users_youtrack_pages_result | map(attribute='name') | list) }}
+    service_users_team_delete_roles: >-
+      {{ service_users_youtrack_pages_result
+         | selectattr('name', 'in', service_users_team_role_names)
+         | subelements('permissions')
+         | selectattr('1.key', 'search', 'DELETE')
+         | map(attribute='0.name') | unique | list }}
+
+- name: Report the roles joining the teams would grant
+  ansible.builtin.debug:
+    msg: >-
+      Teams of {{ service_users_item.teams | join(', ') }} hold roles:
+      {{ service_users_team_role_names | unique | join(', ') | default('none', true) }}.
+
+- name: Stop before a team grants delete permissions
+  ansible.builtin.assert:
+    that:
+      - service_users_team_delete_roles | length == 0
+      - service_users_team_unknown_roles | length == 0
+    fail_msg: >-
+      Not adding {{ service_users_item.login }} to any team. Team roles with delete permissions:
+      {{ service_users_team_delete_roles | join(', ') | default('none', true) }}. Team roles that could not be read:
+      {{ service_users_team_unknown_roles | join(', ') | default('none', true) }}.
+
+- name: Read the current groups of the service user
+  ansible.builtin.uri:
+    url: "{{ service_users_hub_url }}/users/{{ service_users_current_user_id }}?fields=id,groups(id)"
+    method: GET
+    headers:
+      Accept: application/json
+      Authorization: "Bearer {{ youtrack_api_key }}"
+    validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+    return_content: true
+  check_mode: false
+  no_log: true
+  register: service_users_groups_response
+  when: service_users_current_user_id | length > 0
+
+- name: Keep the teams the service user is missing
+  ansible.builtin.set_fact:
+    service_users_missing_teams: >-
+      {{ service_users_teams
+         | rejectattr('team.ringId', 'in',
+                      service_users_groups_response.json.groups | default([]) | map(attribute='id') | list)
+         | list }}
+
+- name: Report the team memberships check mode would add
+  ansible.builtin.debug:
+    msg: "Would add {{ service_users_item.login }} to team {{ service_users_team.team.name }}."
+  loop: "{{ service_users_missing_teams }}"
+  loop_control:
+    loop_var: service_users_team
+    label: "{{ service_users_team.shortName }}"
+  when: ansible_check_mode
+
+- name: Add the missing team memberships
+  ansible.builtin.include_tasks: team_member.yml
+  loop: "{{ service_users_missing_teams }}"
+  loop_control:
+    loop_var: service_users_team
+    label: "{{ service_users_team.shortName }}"
+  when: not ansible_check_mode
