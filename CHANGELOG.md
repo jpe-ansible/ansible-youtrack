@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.13.0...v0.14.0) (2026-12-22)
+
+
+### Features
+
+* **service_users:** join project teams when no team role can delete ([#69](https://github.com/jpe-ansible/ansible-youtrack/issues/69)) ([906dbff](https://github.com/jpe-ansible/ansible-youtrack/commit/906dbff6129eaa94ac4fd6be0d056ffd66bbcf1f))
+
 ## [0.13.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.12.2...v0.13.0) (2026-12-20)
 
 
