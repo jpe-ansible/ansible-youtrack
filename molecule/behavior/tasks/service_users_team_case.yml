@@ -29,7 +29,7 @@
         response:
           status: 200
           headers: "{{ stub_json }}"
-          jsonBody: {id: ring-1, projectRoles: []}
+          jsonBody: {id: ring-1, projectRoles: [{role: {name: Team Role}}]}
       - request:
           method: GET
           urlPath: /api/roles
