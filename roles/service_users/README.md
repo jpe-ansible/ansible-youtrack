@@ -55,6 +55,10 @@ complete intended role set for that service user. Each role entry has `role` (st
 for a global assignment or YouTrack role name for a project assignment, and `project` (str, optional), the project
 short name. Omit `project` to assign the role in the global project.
 
+`teams` (list of str, optional) names projects by short name; the user joins each project's team, which also makes
+issues restricted to that team visible to the user. A team's members inherit its roles, so the run stops before adding
+any membership when one of the teams holds a role with a delete permission. Memberships are never removed.
+
 ## Outputs
 
 | Fact | Type | Description |

@@ -1,0 +1,80 @@
+---
+- name: Reset the stub
+  ansible.builtin.include_tasks: stub_reset.yml
+- name: Load mappings for a service user and a project team
+  ansible.builtin.set_fact:
+    stub_mappings:
+      - request: {method: GET, urlPath: /hub/api/rest/users}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody: {skip: 0, top: 100, total: 1, users: [{id: user-1, login: svc-example}]}
+      - request:
+          method: GET
+          urlPath: /api/admin/projects
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody: [{id: project-1, shortName: DEMO, team: {id: team-1, name: Demo Team, ringId: ring-1}}]
+      - request:
+          method: GET
+          urlPath: /api/assignedRoles
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody: [{id: assignment-1, role: {id: role-1, name: Team Role}, holder: {id: team-1}}]
+      - request: {method: GET, urlPath: /hub/api/rest/usergroups/ring-1}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody: {id: ring-1, projectRoles: [{role: {name: Team Role}}]}
+      - request:
+          method: GET
+          urlPath: /api/roles
+          queryParameters: {"$skip": {equalTo: "0"}}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody: [{id: role-1, name: Team Role, permissions: [{key: "{{ team_case_permission }}"}]}]
+      - request: {method: GET, urlPath: /hub/api/rest/users/user-1}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody: {id: user-1, groups: []}
+      - request: {method: POST, urlPath: /hub/api/rest/usergroups/ring-1/users}
+        response:
+          status: 200
+          headers: "{{ stub_json }}"
+          jsonBody: {id: user-1}
+  no_log: true
+- name: Load the stub mappings
+  ansible.builtin.include_tasks: stub_load.yml
+- name: Run the service_users role with a team
+  ansible.builtin.command:
+    argv:
+      - ansible-playbook
+      - "{{ playbook_dir }}/run_service_users.yml"
+      - --extra-vars
+      - >-
+        {{ {'service_users_declared': [{'login': 'svc-example', 'full_name': 'Example Automation',
+                                        'roles': [], 'teams': ['DEMO']}]} | to_json }}
+  environment:
+    ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+    YTC_TEST_URL: "{{ youtrack_url }}"
+    YTC_TEST_KEY: "{{ youtrack_api_key }}"
+  no_log: true
+  changed_when: false
+  failed_when: false
+  register: team_case_run
+- name: Read the journal
+  ansible.builtin.include_tasks: stub_journal.yml
+- name: Assert the membership is added only when no team role can delete
+  ansible.builtin.assert:
+    that:
+      - (team_case_run.rc == 0) == team_case_allowed
+      - >-
+        stub_writes | map(attribute='request.url') | list
+        == (['/hub/api/rest/usergroups/ring-1/users?fields=id'] if team_case_allowed else [])
+    fail_msg: "Unexpected team membership result: rc={{ team_case_run.rc }}."

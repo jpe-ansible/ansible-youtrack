@@ -1286,3 +1286,14 @@
           - stub_reads | length == 0
           - stub_writes | length == 0
         fail_msg: Exclusive reconciliation did not refuse the administrator before making API requests.
+
+- name: Case service_users - join a project team only when its roles cannot delete
+  ansible.builtin.include_tasks: ../tasks/service_users_team_case.yml
+  loop:
+    - {permission: JetBrains.YouTrack.READ_ISSUE, allowed: true}
+    - {permission: JetBrains.YouTrack.DELETE_ISSUE, allowed: false}
+  loop_control:
+    loop_var: team_case
+  vars:
+    team_case_permission: "{{ team_case.permission }}"
+    team_case_allowed: "{{ team_case.allowed }}"

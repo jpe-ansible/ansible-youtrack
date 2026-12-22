@@ -1,0 +1,23 @@
+---
+- name: Read the Hub roles of team {{ service_users_team.team.name }}
+  ansible.builtin.uri:
+    url: >-
+      {{ service_users_hub_url }}/usergroups/{{ service_users_team.team.ringId
+      }}?fields=id,projectRoles(role(name)),transitiveProjectRoles(role(name))
+    method: GET
+    headers:
+      Accept: application/json
+      Authorization: "Bearer {{ youtrack_api_key }}"
+    validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+    return_content: true
+  check_mode: false
+  no_log: true
+  register: service_users_team_hub_response
+
+- name: Add the Hub role names of team {{ service_users_team.team.name }}
+  ansible.builtin.set_fact:
+    service_users_team_role_names: >-
+      {{ service_users_team_role_names
+         + ((service_users_team_hub_response.json.projectRoles | default([]))
+            + (service_users_team_hub_response.json.transitiveProjectRoles | default([])))
+           | map(attribute='role.name') | list }}

@@ -1,0 +1,19 @@
+---
+- name: Read role assignments of project {{ service_users_team_project.shortName }}
+  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  vars:
+    service_users_youtrack_pages_url: >-
+      {{ youtrack_url ~ '/api/assignedRoles?query=scope:%20' ~ service_users_team_project.id
+         ~ '!&fields=id,role(id,name),holder(id)' }}
+    service_users_youtrack_pages_label: team assignments for project {{ service_users_team_project.shortName }}
+    service_users_youtrack_pages_skip: 0
+    service_users_youtrack_pages_rows: []
+
+- name: Keep the role names the declared teams hold in project {{ service_users_team_project.shortName }}
+  ansible.builtin.set_fact:
+    service_users_team_role_names: >-
+      {{ service_users_team_role_names
+         + (service_users_youtrack_pages_result
+            | selectattr('holder.id', 'defined')
+            | selectattr('holder.id', 'in', service_users_teams | map(attribute='team.id') | list)
+            | map(attribute='role.name') | list) }}
