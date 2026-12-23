@@ -39,3 +39,10 @@ argument_specs:
             elements: str
             required: true
             description: Exact permission keys, IDs, or names to exclude. Permission keys are preferred.
+          add:
+            type: list
+            elements: str
+            required: false
+            default: []
+            description: >-
+              Exact permission keys to grant besides the copied ones. List every permission these keys imply too.

@@ -146,6 +146,80 @@
           only denied permissions.
       no_log: true
 
+- name: Case hub_roles - grant an added permission the source role does not hold
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load a source role and the created target role
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /api/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: source-role, name: Contributor}]
+          - request: {method: GET, urlPath: /api/roles/source-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: source-role
+                name: Contributor
+                permissions:
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+                  - {id: permission-delete-issue, key: JetBrains.YouTrack.DELETE_ISSUE, name: Delete Issue}
+          - request: {method: POST, urlPath: /api/roles}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: {id: target-role, name: Agent Restricted Writer}
+          - request: {method: GET, urlPath: /api/roles/target-role}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: target-role
+                name: Agent Restricted Writer
+                permissions:
+                  - {id: permission-read, key: JetBrains.YouTrack.READ_ISSUE, name: Read Issue}
+                  - id: permission-hidden
+                    key: JetBrains.YouTrack.READ_HIDDEN_STUFF
+                    name: Override Visibility Restrictions
+      no_log: true
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the hub_roles role with an added permission
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - "{{ playbook_dir }}/run_hub_roles.yml"
+          - --extra-vars
+          - >-
+            {{ {'hub_roles': [{'name': 'Agent Restricted Writer', 'copy_from': 'Contributor',
+            'deny': ['JetBrains.YouTrack.DELETE_ISSUE'],
+            'add': ['JetBrains.YouTrack.READ_HIDDEN_STUFF']}]} | to_json }}
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      changed_when: false
+      register: hub_roles_add_run
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the target gets the copied and the added permissions but no denied one
+      ansible.builtin.assert:
+        that:
+          - hub_roles_add_run.rc == 0
+          - stub_writes | length == 1
+          - >-
+            (stub_writes[0].request.body | from_json)
+            == {'name': 'Agent Restricted Writer', 'permissions': [
+                {'id': 'JetBrains.YouTrack.READ_ISSUE'},
+                {'id': 'JetBrains.YouTrack.READ_HIDDEN_STUFF'}]}
+        fail_msg: The add case did not send the copied and the added permissions.
+      no_log: true
+
 - name: Case hub_roles - a second run reports no change
   block:
     - name: Reset the stub

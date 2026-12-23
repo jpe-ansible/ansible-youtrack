@@ -1,8 +1,8 @@
 # hub_roles
 
 Creates dedicated YouTrack roles from existing YouTrack roles and synchronizes their permissions. A target receives every
-permission held by its source role except permissions matched by `deny`. The role writes only to the target role named by
-`name`; it never changes the source role named by `copy_from`.
+permission held by its source role except permissions matched by `deny`, and the permissions listed in `add`. The role
+writes only to the target role named by `name`; it never changes the source role named by `copy_from`.
 
 This role uses the YouTrack REST API access-management endpoints, available in YouTrack 2026.1 and later. Create a
 permanent token with YouTrack service scope for a user with Admin Update App permission.
@@ -37,6 +37,8 @@ Each entry of `hub_roles` has:
 - `copy_from` (str, required): exact name of the source YouTrack role whose permissions are copied.
 - `deny` (list of str, required): exact permission keys to exclude from the target role. Exact permission IDs and names
   returned by YouTrack also match; permission keys are preferred.
+- `add` (list of str, optional): exact permission keys to grant besides the copied ones. List every permission these keys
+  imply too, or each run reports a change.
 
 ## Behavior
 
