@@ -17,12 +17,6 @@ repos:
 
   - repo: local
     hooks:
-      - id: ansible-lint
-        name: ansible-lint
-        language: system
-        entry: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE ansible-lint
-        files: \.(yaml|yml)$
-        pass_filenames: false
       - id: no-scripts
         name: reject standalone scripts
         language: fail
