@@ -57,7 +57,8 @@ short name. Omit `project` to assign the role in the global project.
 
 `teams` (list of str, optional) names projects by short name; the user joins each project's team, which also makes
 issues restricted to that team visible to the user. A team's members inherit its roles, so the run stops before adding
-any membership when one of the teams holds a role with a delete permission. Memberships are never removed.
+any membership when one of the teams holds a role with a delete permission, unless `roles` declares that same role
+globally for the user. Memberships are never removed.
 
 ## Outputs
 

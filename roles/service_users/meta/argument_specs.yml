@@ -50,7 +50,8 @@ argument_specs:
             default: []
             description: >-
               Short names of projects whose team the user joins. The run stops before adding any membership when one of
-              those teams holds a role with a delete permission. Memberships are never removed.
+              those teams holds a role with a delete permission, unless roles declares that same role globally for the
+              user. Memberships are never removed.
           exclusive:
             type: bool
             required: false

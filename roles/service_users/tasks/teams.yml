@@ -44,7 +44,7 @@
     service_users_youtrack_pages_skip: 0
     service_users_youtrack_pages_rows: []
 
-- name: Keep the team roles that are unknown or can delete
+- name: Keep the team roles that are unknown or would give the user a new delete permission
   ansible.builtin.set_fact:
     service_users_team_unknown_roles: >-
       {{ service_users_team_role_names | unique
@@ -54,7 +54,8 @@
          | selectattr('name', 'in', service_users_team_role_names)
          | subelements('permissions')
          | selectattr('1.key', 'search', 'DELETE')
-         | map(attribute='0.name') | unique | list }}
+         | map(attribute='0.name') | unique
+         | difference(service_users_item.roles | rejectattr('project', 'defined') | map(attribute='role') | list) }}
 
 - name: Report the roles joining the teams would grant
   # Names and roles only; visible even when the caller applies no_log to the role.
@@ -64,7 +65,7 @@
       Teams of {{ service_users_item.teams | join(', ') }} hold roles:
       {{ service_users_team_role_names | unique | join(', ') | default('none', true) }}.
 
-- name: Stop before a team grants delete permissions
+- name: Stop before a team grants a delete role the user does not hold globally
   # Names and roles only; visible even when the caller applies no_log to the role.
   no_log: false
   ansible.builtin.assert:
