@@ -193,13 +193,13 @@
          | rejectattr('key', 'in', hub_roles_item.deny)
          | rejectattr('name', 'in', hub_roles_item.deny)
          | rejectattr('id', 'in', hub_roles_item.deny)
-         | list }}
-    hub_roles_desired_permission_keys: >-
-      {{ hub_roles_source_role.permissions
-         | rejectattr('key', 'in', hub_roles_item.deny)
-         | rejectattr('name', 'in', hub_roles_item.deny)
-         | rejectattr('id', 'in', hub_roles_item.deny)
-         | map(attribute='key') | list }}
+         | rejectattr('key', 'in', hub_roles_item.add | default([]))
+         | list
+         + (dict(hub_roles_item.add | default([]) | zip(hub_roles_item.add | default([]))) | dict2items) }}
+
+- name: Keep the permission keys desired on the target role
+  ansible.builtin.set_fact:
+    hub_roles_desired_permission_keys: "{{ hub_roles_desired_permissions | map(attribute='key') | list }}"
 
 - name: Reset the denied permissions already stored on the target role
   ansible.builtin.set_fact:
@@ -219,8 +219,8 @@
     or (hub_roles_permission.id | default(none)) in hub_roles_item.deny
     or (hub_roles_permission.name | default(none)) in hub_roles_item.deny
 
-# The source role already holds every permission YouTrack implies for its keys, so any other
-# non-denied key on the target is drift.
+# The source role already holds every permission YouTrack implies for its keys, and `add` names the ones its
+# keys imply, so any other non-denied key on the target is drift.
 - name: Keep the target permission keys that are not denied
   ansible.builtin.set_fact:
     hub_roles_target_kept_permission_keys: >-
