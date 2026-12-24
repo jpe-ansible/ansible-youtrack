@@ -26,8 +26,8 @@ jobs:
       molecule_scenarios: '["argument_specs", "behavior"]'
       molecule_python_install_mode: pip_requirements
       molecule_requirements_files: '["requirements-ci.txt"]'
-      molecule_timeout_minutes: 360
-      molecule_pull_request_timeout_minutes: 25
+      molecule_timeout_minutes: 15 # slowest usual good run 770 s
+      molecule_pull_request_timeout_minutes: 15
       molecule_docker_timeout_seconds: 0
 
   gate:
