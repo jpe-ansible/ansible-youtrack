@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.15.0...v0.15.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ci:** set the Molecule limit from measured times ([#78](https://github.com/jpe-ansible/ansible-youtrack/issues/78)) ([66c42b8](https://github.com/jpe-ansible/ansible-youtrack/commit/66c42b8c5bd7790b85bb6eea6e6224779456d2bb))
+
 ## [0.15.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.14.1...v0.15.0) (2026-12-24)
 
 
