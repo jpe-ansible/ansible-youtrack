@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.14.1...v0.15.0) (2026-12-24)
+
+
+### Features
+
+* **hub_roles:** grant permissions the source role does not hold ([#75](https://github.com/jpe-ansible/ansible-youtrack/issues/75)) ([a4ba31e](https://github.com/jpe-ansible/ansible-youtrack/commit/a4ba31e6a614b596b77f5619370ce3d9b5579be1))
+* **sharing:** share tags and saved searches with named users ([#77](https://github.com/jpe-ansible/ansible-youtrack/issues/77)) ([bbdd135](https://github.com/jpe-ansible/ansible-youtrack/commit/bbdd1353a367e0db7ff8b7bb0d5c5f8d4a92e3d9))
+
 ## [0.14.1](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.14.0...v0.14.1) (2026-12-22)
 
 
