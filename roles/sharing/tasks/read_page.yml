@@ -1,0 +1,60 @@
+---
+# Reads one page of a list, then the next page, until a page comes back empty.
+# The complete list is left in sharing_paged_result.
+# Inputs: sharing_paged_url, sharing_paged_size, sharing_paged_max,
+# sharing_paged_skip, sharing_paged_rows, sharing_paged_what and
+# sharing_paged_validate_certs.
+- name: Stop when the list is longer than the read limit
+  ansible.builtin.fail:
+    msg: >-
+      The list of {{ sharing_paged_what }} has more than {{ sharing_paged_max }} entries.
+      The run stopped rather than act on a partial list.
+  when: sharing_paged_skip | int > sharing_paged_max | int
+
+- name: Read one page of the list
+  block:
+    - name: Request the page
+      ansible.builtin.uri:
+        url: "{{ sharing_paged_url }}&$top={{ sharing_paged_size }}&$skip={{ sharing_paged_skip }}"
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ sharing_paged_validate_certs }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: sharing_paged_response
+  rescue:
+    - name: Stop when the page cannot be read
+      ansible.builtin.fail:
+        msg: >-
+          Reading the {{ sharing_paged_what }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}.
+          Server response: {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+- name: Stop when the server does not return a list
+  ansible.builtin.assert:
+    that:
+      - sharing_paged_response.json is sequence
+      - sharing_paged_response.json is not mapping
+    fail_msg: "Reading the {{ sharing_paged_what }} returned a response that is not a list."
+
+- name: Keep the complete list when the page is empty
+  ansible.builtin.set_fact:
+    sharing_paged_result: "{{ sharing_paged_rows }}"
+  when: sharing_paged_response.json | length == 0
+
+# The next page gets its own names. Passing sharing_paged_rows to itself would make the template refer to itself.
+- name: Keep the rows and offset for the next page
+  ansible.builtin.set_fact:
+    sharing_paged_next_rows: "{{ sharing_paged_rows + sharing_paged_response.json }}"
+    sharing_paged_next_skip: "{{ sharing_paged_skip | int + sharing_paged_response.json | length }}"
+  when: sharing_paged_response.json | length > 0
+
+- name: Read the next page
+  ansible.builtin.include_tasks: read_page.yml
+  when: sharing_paged_response.json | length > 0
+  vars:
+    sharing_paged_rows: "{{ sharing_paged_next_rows }}"
+    sharing_paged_skip: "{{ sharing_paged_next_skip }}"

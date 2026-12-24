@@ -1,0 +1,59 @@
+---
+# Two users can own entries with the same name, so each entry is matched by its id.
+# The permitted users are sent as a full list with the user added, so nobody who has access loses it.
+- name: List the sharing settings that lack the user
+  ansible.builtin.set_fact:
+    sharing_changes: >-
+      {%- set found = namespace(changes={}) -%}
+      {%- for setting in sharing_kind_settings -%}
+      {%- set held = (sharing_entry[setting] | default({}, true)).permittedUsers | default([], true) -%}
+      {%- if sharing_user_ids[0] not in held | map(attribute='id') -%}
+      {%- set found.changes = found.changes
+         | combine({setting: {'permittedUsers': held + [{'id': sharing_user_ids[0]}]}}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found.changes }}
+
+- name: Share the entry when the user lacks access
+  when: sharing_changes | length > 0
+  block:
+    - name: Report the entry that check mode would share
+      ansible.builtin.debug:
+        msg: >-
+          Would share {{ sharing_kind_what }} {{ sharing_entry.name }}, owned by
+          {{ (sharing_entry.owner | default({}, true)).login | default('unknown') }}, with {{ sharing_item.user }}.
+      changed_when: true
+      when: ansible_check_mode
+
+    - name: Request the new sharing settings
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}{{ sharing_kind_path }}/{{ sharing_entry.id }}?fields={{ sharing_kind_fields }}"
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        body_format: json
+        body: "{{ sharing_changes }}"
+        status_code: [200, 201]
+        validate_certs: "{{ sharing_validate_certs }}"
+        return_content: true
+      when: not ansible_check_mode
+      changed_when: true
+      no_log: true
+      register: sharing_updated
+  rescue:
+    - name: Stop when the entry cannot be shared
+      ansible.builtin.fail:
+        msg: >-
+          Sharing {{ sharing_kind_what }} {{ sharing_entry.name }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}. Server response:
+          {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+- name: Stop when the server did not store the user
+  ansible.builtin.assert:
+    that:
+      - sharing_user_ids[0] in (sharing_updated.json[item] | default({}, true)).permittedUsers | default([], true)
+        | map(attribute='id')
+    fail_msg: "The server did not add {{ sharing_item.user }} to {{ item }} of {{ sharing_entry.name }}."
+  loop: "{{ sharing_changes.keys() | list }}"
+  when: not ansible_check_mode

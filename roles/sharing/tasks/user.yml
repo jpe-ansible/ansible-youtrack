@@ -1,0 +1,50 @@
+---
+- name: Find the user by login
+  block:
+    - name: Request the users that match the login
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}{{ sharing_users_path }}?fields=id,login&query={{ sharing_item.user | urlencode }}"
+        method: GET
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        validate_certs: "{{ sharing_validate_certs }}"
+        return_content: true
+      check_mode: false
+      no_log: true
+      register: sharing_users_response
+  rescue:
+    - name: Stop when the users cannot be read
+      ansible.builtin.fail:
+        msg: >-
+          Reading the users failed with HTTP status {{ ansible_failed_result.status | default('unknown') }}.
+          Server response: {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+- name: Keep the id of the user
+  ansible.builtin.set_fact:
+    sharing_user_ids: >-
+      {{ sharing_users_response.json | selectattr('login', 'equalto', sharing_item.user) | map(attribute='id') | list }}
+
+- name: Stop unless exactly one user has the login
+  ansible.builtin.assert:
+    that:
+      - sharing_user_ids | length == 1
+    fail_msg: "{{ sharing_user_ids | length }} YouTrack users have the login {{ sharing_item.user }}. Expected one."
+
+- name: Share the tags with the user
+  ansible.builtin.include_tasks: kind.yml
+  when: sharing_item.tags | default([]) | length > 0
+  vars:
+    sharing_kind_what: tag
+    sharing_kind_path: "{{ sharing_tags_path }}"
+    sharing_kind_names: "{{ sharing_item.tags }}"
+    sharing_kind_settings: [readSharingSettings, tagSharingSettings]
+
+- name: Share the saved searches with the user
+  ansible.builtin.include_tasks: kind.yml
+  when: sharing_item.saved_searches | default([]) | length > 0
+  vars:
+    sharing_kind_what: saved search
+    sharing_kind_path: "{{ sharing_saved_searches_path }}"
+    sharing_kind_names: "{{ sharing_item.saved_searches }}"
+    sharing_kind_settings: [readSharingSettings]
