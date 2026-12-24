@@ -104,6 +104,7 @@
         ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
         YTC_TEST_URL: "{{ youtrack_url }}"
         YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
       register: stub_check_run
       changed_when: false
     - name: Read the journal
