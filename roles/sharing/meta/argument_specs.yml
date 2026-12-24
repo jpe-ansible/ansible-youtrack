@@ -1,0 +1,45 @@
+---
+argument_specs:
+  main:
+    short_description: Share existing YouTrack tags and saved searches with named users.
+    options:
+      youtrack_url:
+        type: str
+        required: true
+        description: Base URL of the YouTrack server, for example https://youtrack.example.com. No trailing slash.
+      youtrack_api_key:
+        type: str
+        required: true
+        no_log: true
+        description: >-
+          Permanent token of a user who can see and update the declared tags and saved searches. Sent as a bearer
+          token and never logged.
+      youtrack_validate_certs:
+        type: bool
+        required: false
+        default: true
+        description: Verify the server certificate. Set to false only for a test server with a self-signed certificate.
+      sharing_declared:
+        type: list
+        elements: dict
+        required: false
+        default: []
+        description: >-
+          Users and what is shared with each one. A user is added to the sharing settings and nobody is removed.
+        options:
+          user:
+            type: str
+            required: true
+            description: Login of an existing YouTrack user.
+          tags:
+            type: list
+            elements: str
+            required: false
+            default: []
+            description: Names of the tags that the user may see and add to issues.
+          saved_searches:
+            type: list
+            elements: str
+            required: false
+            default: []
+            description: Names of the saved searches that the user may see.

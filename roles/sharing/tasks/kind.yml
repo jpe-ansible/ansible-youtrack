@@ -1,0 +1,35 @@
+---
+# Shares the named tags or saved searches with one user.
+# Inputs: sharing_kind_what, sharing_kind_path, sharing_kind_names and sharing_kind_settings.
+- name: Set the fields to read
+  ansible.builtin.set_fact:
+    sharing_kind_fields: >-
+      {{ (['id', 'name', 'owner(login)']
+          + (sharing_kind_settings
+             | map('regex_replace', '$', '(permittedUsers(id),permittedGroups(id))') | list)) | join(',') }}
+
+- name: Read the complete list
+  ansible.builtin.include_tasks: read_page.yml
+  vars:
+    sharing_paged_url: "{{ youtrack_url }}{{ sharing_kind_path }}?fields={{ sharing_kind_fields }}"
+    sharing_paged_size: "{{ sharing_page_size }}"
+    sharing_paged_max: "{{ sharing_read_limit }}"
+    sharing_paged_skip: 0
+    sharing_paged_rows: []
+    sharing_paged_what: "{{ sharing_kind_what }} list"
+    sharing_paged_validate_certs: "{{ sharing_validate_certs }}"
+
+- name: Stop when a declared name does not exist or is hidden from the token
+  ansible.builtin.assert:
+    that:
+      - sharing_kind_names | difference(sharing_paged_result | map(attribute='name') | list) | length == 0
+    fail_msg: >-
+      No {{ sharing_kind_what }} is visible to the token with the name
+      {{ sharing_kind_names | difference(sharing_paged_result | map(attribute='name') | list) | join(', ') }}.
+
+- name: Share each declared name that the user cannot use yet
+  ansible.builtin.include_tasks: entry.yml
+  loop: "{{ sharing_paged_result | selectattr('name', 'in', sharing_kind_names) | list }}"
+  loop_control:
+    loop_var: sharing_entry
+    label: "{{ sharing_entry.name }}"

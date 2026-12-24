@@ -1,0 +1,11 @@
+---
+- name: Set the certificate check for the sharing requests
+  ansible.builtin.set_fact:
+    sharing_validate_certs: "{{ youtrack_validate_certs | default(true) }}"
+
+- name: Share the declared tags and saved searches with each user
+  ansible.builtin.include_tasks: user.yml
+  loop: "{{ sharing_declared | default([]) }}"
+  loop_control:
+    loop_var: sharing_item
+    label: "{{ sharing_item.user }}"

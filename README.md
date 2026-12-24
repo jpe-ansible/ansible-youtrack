@@ -78,6 +78,7 @@ user) uses a bundle, so the bundle must exist.
 | `jpe_ansible.youtrack.service_users` | Named Hub service users and their global or project roles. | [README](roles/service_users/README.md) |
 | `jpe_ansible.youtrack.group_project_roles` | Project-scoped YouTrack roles for named YouTrack groups. | [README](roles/group_project_roles/README.md) |
 | `jpe_ansible.youtrack.service_tokens` | Named Hub permanent tokens for existing YouTrack service users. | [README](roles/service_tokens/README.md) |
+| `jpe_ansible.youtrack.sharing` | Access of named users to existing tags and saved searches. | [README](roles/sharing/README.md) |
 | `jpe_ansible.youtrack.export` | A server's configuration, written to one local JSON file. Changes nothing on the server. | [README](roles/export/README.md) |
 
 ## Variable reference
@@ -111,6 +112,7 @@ Each role takes the lists shown below. An empty list, the default, changes nothi
 | `service_users_declared` | `service_users` | `[]` | `login`, `full_name`, `roles` (each role: `role`, optional `project`) |
 | `group_project_roles_declared` | `group_project_roles` | `[]` | `group`, `role`, `project` |
 | `service_tokens_declared` | `service_tokens` | `[]` | `login`, `name` |
+| `sharing_declared` | `sharing` | `[]` | `user`, `tags`, `saved_searches` |
 
 The `hub_roles.deny` values match exact YouTrack permission keys; exact permission IDs and names returned by YouTrack
 also match. The entry fields, their types and their defaults are in each role's README. The service tokens role accepts

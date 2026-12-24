@@ -1,0 +1,16 @@
+---
+# Run with ansible-playbook --check by a test case, so ansible_check_mode is true for the whole run.
+- name: Sharing role in check mode
+  hosts: localhost
+  gather_facts: false
+  vars:
+    youtrack_url: "{{ lookup('ansible.builtin.env', 'YTC_TEST_URL') }}"
+    youtrack_api_key: "{{ lookup('ansible.builtin.env', 'YTC_TEST_KEY') }}"
+  tasks:
+    - name: Run the sharing role
+      ansible.builtin.include_role:
+        name: sharing
+      vars:
+        sharing_declared:
+          - user: example-agent
+            saved_searches: [My open issues]

@@ -1,0 +1,118 @@
+---
+- name: Case sharing - a user is added once and existing access is kept
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the mappings for a tag that another user can see
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /api/users}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - {id: "1-1", login: example-agent}
+                - {id: "1-2", login: example-agent-two}
+          - request:
+              method: GET
+              urlPath: /api/tags
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: "6-1"
+                  name: Urgent
+                  owner: {login: example-owner}
+                  readSharingSettings: {permittedUsers: [{id: "1-9"}], permittedGroups: [{id: "3-1"}]}
+                  tagSharingSettings: {permittedUsers: [{id: "1-1"}]}
+                - id: "6-2"
+                  name: Other
+                  owner: {login: example-owner}
+                  readSharingSettings: {permittedUsers: []}
+                  tagSharingSettings: {permittedUsers: []}
+          - request:
+              method: GET
+              urlPath: /api/tags
+              queryParameters: {"$skip": {equalTo: "2"}}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+          - request: {method: POST, urlPath: /api/tags/6-1}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                id: "6-1"
+                name: Urgent
+                readSharingSettings: {permittedUsers: [{id: "1-9"}, {id: "1-1"}], permittedGroups: [{id: "3-1"}]}
+                tagSharingSettings: {permittedUsers: [{id: "1-1"}]}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the sharing role
+      ansible.builtin.include_role:
+        name: sharing
+      vars:
+        sharing_declared:
+          - user: example-agent
+            tags: [Urgent]
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert one write added the user to the setting that lacked it
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 1
+          - "stub_writes[0].request.url.startswith('/api/tags/6-1?fields=')"
+          - >-
+            stub_writes[0].request.body | from_json ==
+            {'readSharingSettings': {'permittedUsers': [{'id': '1-9'}, {'id': '1-1'}]}}
+        fail_msg: "The sharing case sent unexpected requests."
+
+- name: Case sharing - check mode sends no writes and names the owner
+  block:
+    - name: Reset the stub
+      ansible.builtin.include_tasks: ../tasks/stub_reset.yml
+    - name: Load the mappings for a saved search that nobody else can see
+      ansible.builtin.set_fact:
+        stub_mappings:
+          - request: {method: GET, urlPath: /api/users}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: [{id: "1-1", login: example-agent}]}
+          - request:
+              method: GET
+              urlPath: /api/savedQueries
+              queryParameters: {"$skip": {equalTo: "0"}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody:
+                - id: "7-1"
+                  name: My open issues
+                  owner: {login: example-owner}
+                  readSharingSettings: {permittedUsers: []}
+          - request:
+              method: GET
+              urlPath: /api/savedQueries
+              queryParameters: {"$skip": {equalTo: "1"}}
+            response: {status: 200, headers: "{{ stub_json }}", jsonBody: []}
+    - name: Load the stub mappings
+      ansible.builtin.include_tasks: ../tasks/stub_load.yml
+    - name: Run the sharing role with the run-level check flag
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --check
+          - "{{ playbook_dir }}/check_sharing.yml"
+      environment:
+        ANSIBLE_ROLES_PATH: "{{ roles_dir }}"
+        YTC_TEST_URL: "{{ youtrack_url }}"
+        YTC_TEST_KEY: "{{ youtrack_api_key }}"
+      no_log: true
+      register: stub_check_run
+      changed_when: false
+    - name: Read the journal
+      ansible.builtin.include_tasks: ../tasks/stub_journal.yml
+    - name: Assert the plan was reported and nothing was written
+      ansible.builtin.assert:
+        that:
+          - stub_writes | length == 0
+          - "'Would share saved search My open issues, owned by example-owner' in stub_check_run.stdout"
+          - youtrack_api_key not in stub_check_run.stdout
+        fail_msg: "Check mode sent a write or did not report the plan."

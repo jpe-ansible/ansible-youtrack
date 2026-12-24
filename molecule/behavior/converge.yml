@@ -31,3 +31,5 @@
       ansible.builtin.include_tasks: cases/service_users.yml
     - name: Run the group_project_roles cases
       ansible.builtin.include_tasks: cases/group_project_roles.yml
+    - name: Run the sharing cases
+      ansible.builtin.include_tasks: cases/sharing.yml

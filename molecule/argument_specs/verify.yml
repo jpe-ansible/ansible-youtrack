@@ -12,6 +12,7 @@
       hub_roles: "{{ argspec_hub_roles.argument_specs.main.options }}"
       service_users: "{{ argspec_service_users.argument_specs.main.options }}"
       service_tokens: "{{ argspec_service_tokens.argument_specs.main.options }}"
+      sharing: "{{ argspec_sharing.argument_specs.main.options }}"
     argspec_connection:
       youtrack_url: https://youtrack.example.com
       youtrack_api_key: example-token
@@ -281,6 +282,18 @@
         provided: >-
           {{ argspec_connection | combine({'link_types_declared': [{'name': 'Part',
             'source_to_target': 'Part of'}]}) }}
+      - name: sharing accepts a user with tags and saved searches
+        role: sharing
+        expect: pass
+        provided: >-
+          {{ argspec_connection | combine({'sharing_declared': [{'user': 'example-agent',
+            'tags': ['Urgent'], 'saved_searches': ['My open issues']}]}) }}
+      - name: sharing rejects an entry without a user
+        role: sharing
+        expect: fail
+        error: "user found in sharing_declared"
+        provided: >-
+          {{ argspec_connection | combine({'sharing_declared': [{'tags': ['Urgent']}]}) }}
       - name: projects accepts a complete project declaration
         role: projects
         expect: pass
@@ -418,6 +431,11 @@
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../../roles/link_types/meta/argument_specs.yml"
         name: argspec_link_types
+
+    - name: Load the sharing argument spec
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../roles/sharing/meta/argument_specs.yml"
+        name: argspec_sharing
 
     - name: Load the projects argument spec
       ansible.builtin.include_vars:
