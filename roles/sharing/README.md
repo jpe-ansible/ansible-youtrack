@@ -35,6 +35,8 @@ Each entry of `sharing_declared` has:
 
 - Adds the user to the sharing settings and keeps every user and group that already has access.
 - Shares every tag or saved search that has a declared name, because two users can own one with the same name.
+- Updates only what the token may update. Run the role once per owner when several accounts own the tags or searches.
 - Never gives the right to change or delete a tag or saved search.
 - Stops when a declared name does not exist or is hidden from the token.
+- Reads back each change, and stops when the stored users or groups differ from what was expected.
 - In check mode, reports each tag and saved search it would share, with its owner, and makes no write request.

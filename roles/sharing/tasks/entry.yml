@@ -49,11 +49,19 @@
           {{ ansible_failed_result.status | default('unknown') }}. Server response:
           {{ ansible_failed_result.content | default('none') | truncate(300) }}
 
-- name: Stop when the server did not store the user
+- name: Stop when the server did not store the user or dropped someone who had access
   ansible.builtin.assert:
     that:
-      - sharing_user_ids[0] in (sharing_updated.json[item] | default({}, true)).permittedUsers | default([], true)
-        | map(attribute='id')
-    fail_msg: "The server did not add {{ sharing_item.user }} to {{ item }} of {{ sharing_entry.name }}."
+      - sharing_ids_wanted | symmetric_difference(sharing_ids_stored) | length == 0
+      - sharing_groups_before | symmetric_difference(sharing_groups_stored) | length == 0
+    fail_msg: >-
+      The stored {{ item }} of {{ sharing_entry.name }} does not match the request. Check who has access to it.
+  vars:
+    sharing_stored: "{{ sharing_updated.json[item] | default({}, true) }}"
+    sharing_ids_wanted: "{{ sharing_changes[item].permittedUsers | map(attribute='id') | list }}"
+    sharing_ids_stored: "{{ sharing_stored.permittedUsers | default([], true) | map(attribute='id') | list }}"
+    sharing_groups_before: >-
+      {{ (sharing_entry[item] | default({}, true)).permittedGroups | default([], true) | map(attribute='id') | list }}
+    sharing_groups_stored: "{{ sharing_stored.permittedGroups | default([], true) | map(attribute='id') | list }}"
   loop: "{{ sharing_changes.keys() | list }}"
   when: not ansible_check_mode

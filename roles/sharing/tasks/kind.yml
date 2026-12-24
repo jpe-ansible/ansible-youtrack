@@ -5,7 +5,8 @@
   ansible.builtin.set_fact:
     sharing_kind_fields: >-
       {{ (['id', 'name', 'owner(login)']
-          + (sharing_kind_settings | map('regex_replace', '$', '(permittedUsers(id))') | list)) | join(',') }}
+          + (sharing_kind_settings
+             | map('regex_replace', '$', '(permittedUsers(id),permittedGroups(id))') | list)) | join(',') }}
 
 - name: Read the complete list
   ansible.builtin.include_tasks: read_page.yml

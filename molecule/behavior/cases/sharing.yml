@@ -24,7 +24,7 @@
                 - id: "6-1"
                   name: Urgent
                   owner: {login: example-owner}
-                  readSharingSettings: {permittedUsers: [{id: "1-9"}]}
+                  readSharingSettings: {permittedUsers: [{id: "1-9"}], permittedGroups: [{id: "3-1"}]}
                   tagSharingSettings: {permittedUsers: [{id: "1-1"}]}
                 - id: "6-2"
                   name: Other
@@ -43,7 +43,7 @@
               jsonBody:
                 id: "6-1"
                 name: Urgent
-                readSharingSettings: {permittedUsers: [{id: "1-9"}, {id: "1-1"}]}
+                readSharingSettings: {permittedUsers: [{id: "1-9"}, {id: "1-1"}], permittedGroups: [{id: "3-1"}]}
                 tagSharingSettings: {permittedUsers: [{id: "1-1"}]}
     - name: Load the stub mappings
       ansible.builtin.include_tasks: ../tasks/stub_load.yml
