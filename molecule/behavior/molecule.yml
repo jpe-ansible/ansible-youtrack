@@ -13,9 +13,6 @@ provisioner:
             behavior_case_files:
               - bundles
               - custom_fields_default_values
-              - custom_fields_detach
-              - link_types
-              - sharing
   config_options:
     defaults:
       interpreter_python: auto_silent

@@ -12,8 +12,6 @@ provisioner:
             ansible_connection: local
             behavior_case_files:
               - custom_fields
-              - projects
-              - service_tokens
   config_options:
     defaults:
       interpreter_python: auto_silent

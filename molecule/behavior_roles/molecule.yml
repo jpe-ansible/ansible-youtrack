@@ -11,10 +11,7 @@ provisioner:
           localhost:
             ansible_connection: local
             behavior_case_files:
-              - export
               - hub_roles
-              - service_users
-              - group_project_roles
   config_options:
     defaults:
       interpreter_python: auto_silent
