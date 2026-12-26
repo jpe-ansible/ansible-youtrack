@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.2](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.15.1...v0.15.2) (2026-12-26)
+
+
+### Performance
+
+* **ci:** split Molecule behavior tests across parallel jobs ([#82](https://github.com/jpe-ansible/ansible-youtrack/issues/82)) ([f711e83](https://github.com/jpe-ansible/ansible-youtrack/commit/f711e83fcfe0ce640677bdb7cd8e4bf22d31f31b))
+
 ## [0.15.1](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.15.0...v0.15.1) (2026-12-24)
 
 
