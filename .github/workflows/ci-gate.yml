@@ -24,7 +24,9 @@ jobs:
     with:
       molecule_enabled: true
       molecule_roles_path: roles
-      molecule_scenarios: '["argument_specs", "behavior"]'
+      molecule_scenarios: >-
+        ["argument_specs", "behavior", "behavior_fields", "behavior_projects", "behavior_roles",
+        "behavior_services", "behavior_users"]
       molecule_python_install_mode: pip_requirements
       molecule_requirements_files: '["requirements-ci.txt"]'
       molecule_timeout_minutes: 15 # slowest usual good run 770 s

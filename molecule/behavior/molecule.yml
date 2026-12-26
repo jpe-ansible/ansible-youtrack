@@ -10,6 +10,9 @@ provisioner:
         hosts:
           localhost:
             ansible_connection: local
+            behavior_case_files:
+              - bundles
+              - custom_fields_default_values
   config_options:
     defaults:
       interpreter_python: auto_silent

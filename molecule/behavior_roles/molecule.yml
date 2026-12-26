@@ -1,0 +1,32 @@
+---
+driver:
+  name: default
+
+provisioner:
+  name: ansible
+  inventory:
+    hosts:
+      all:
+        hosts:
+          localhost:
+            ansible_connection: local
+            behavior_case_files:
+              - hub_roles
+  config_options:
+    defaults:
+      interpreter_python: auto_silent
+      roles_path: ${MOLECULE_PROJECT_DIRECTORY}/roles
+  playbooks:
+    create: ../behavior/create.yml
+    converge: ../behavior/converge.yml
+    destroy: ../behavior/destroy.yml
+
+scenario:
+  test_sequence:
+    - destroy
+    - create
+    - converge
+    - destroy
+
+verifier:
+  name: ansible
