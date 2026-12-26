@@ -9,27 +9,8 @@
     youtrack_api_key: example-token-do-not-print
     roles_dir: "{{ playbook_dir }}/../../roles"
   tasks:
-    - name: Run the bundles cases
-      ansible.builtin.include_tasks: cases/bundles.yml
-    - name: Run the custom_fields cases
-      ansible.builtin.include_tasks: cases/custom_fields.yml
-    - name: Run the custom field default-value cases
-      ansible.builtin.include_tasks: cases/custom_fields_default_values.yml
-    - name: Run the custom field detachment cases
-      ansible.builtin.include_tasks: cases/custom_fields_detach.yml
-    - name: Run the link_types cases
-      ansible.builtin.include_tasks: cases/link_types.yml
-    - name: Run the projects cases
-      ansible.builtin.include_tasks: cases/projects.yml
-    - name: Run the export cases
-      ansible.builtin.include_tasks: cases/export.yml
-    - name: Run the service_tokens cases
-      ansible.builtin.include_tasks: cases/service_tokens.yml
-    - name: Run the hub_roles cases
-      ansible.builtin.include_tasks: cases/hub_roles.yml
-    - name: Run the service_users cases
-      ansible.builtin.include_tasks: cases/service_users.yml
-    - name: Run the group_project_roles cases
-      ansible.builtin.include_tasks: cases/group_project_roles.yml
-    - name: Run the sharing cases
-      ansible.builtin.include_tasks: cases/sharing.yml
+    - name: Run behavior cases
+      ansible.builtin.include_tasks: "cases/{{ item }}.yml"
+      loop: "{{ behavior_case_files }}"
+      loop_control:
+        label: "{{ item }}"
