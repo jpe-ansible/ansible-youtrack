@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.15.2...v0.16.0) (2026-12-29)
+
+
+### Features
+
+* **custom_fields:** set whether new projects get a field ([#84](https://github.com/jpe-ansible/ansible-youtrack/issues/84)) ([55680a3](https://github.com/jpe-ansible/ansible-youtrack/commit/55680a395790b8261ba49a44ab3e13ffbf916e17))
+
 ## [0.15.2](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.15.1...v0.15.2) (2026-12-26)
 
 
