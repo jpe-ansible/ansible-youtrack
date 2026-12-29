@@ -141,7 +141,7 @@
       changed_when: true
       when: ansible_check_mode
 
-    # isAutoAttached is sent as false, as the documented create sample does.
+    # A new field starts without auto-attach. The request below turns it on once the default bundle is set.
     - name: Request the new custom field
       ansible.builtin.uri:
         url: "{{ youtrack_url }}{{ custom_fields_path }}?fields=id,name,fieldType(id)"
@@ -206,6 +206,43 @@
           Setting bundle {{ custom_fields_item.bundle }} as the default of custom field
           {{ custom_fields_item.name }} failed with HTTP status {{ ansible_failed_result.status | default('unknown') }}.
           Server response: {{ ansible_failed_result.content | default('none') | truncate(300) }}
+
+- name: Set whether new projects get the custom field when it differs from the declaration
+  when:
+    - custom_fields_item.auto_attach is defined
+    - custom_fields_now.isAutoAttached | default(false) | bool != custom_fields_item.auto_attach | bool
+  block:
+    - name: Report the auto-attach setting that check mode would change
+      ansible.builtin.debug:
+        msg: >-
+          Would set auto-attach of custom field {{ custom_fields_item.name }} to
+          {{ custom_fields_item.auto_attach | bool | lower }}.
+      changed_when: true
+      when: ansible_check_mode
+
+    - name: Request the auto-attach setting of the custom field
+      ansible.builtin.uri:
+        url: "{{ youtrack_url }}{{ custom_fields_path }}/{{ custom_fields_now.id }}?fields=id,isAutoAttached"
+        method: POST
+        headers:
+          Accept: application/json
+          Authorization: "Bearer {{ youtrack_api_key }}"
+        body_format: json
+        body:
+          isAutoAttached: "{{ custom_fields_item.auto_attach | bool }}"
+        status_code: [200, 201]
+        validate_certs: "{{ custom_fields_validate_certs }}"
+        return_content: true
+      when: not ansible_check_mode
+      changed_when: true
+      no_log: true
+  rescue:
+    - name: Stop when the auto-attach setting cannot be changed
+      ansible.builtin.fail:
+        msg: >-
+          Setting auto-attach of custom field {{ custom_fields_item.name }} failed with HTTP status
+          {{ ansible_failed_result.status | default('unknown') }}. Server response:
+          {{ ansible_failed_result.content | default('none') | truncate(300) }}
 
 - name: Find the projects that take their own bundle or empty-value setting
   ansible.builtin.set_fact:
