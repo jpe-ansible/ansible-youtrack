@@ -82,7 +82,7 @@
   vars:
     custom_fields_read_key: fields
     custom_fields_read_what: custom fields
-    custom_fields_read_url: "{{ youtrack_url }}{{ custom_fields_path }}?fields=id,name,fieldType(id)"
+    custom_fields_read_url: "{{ youtrack_url }}{{ custom_fields_path }}?fields=id,name,fieldType(id),isAutoAttached"
 
 - name: Ensure each declared custom field exists, has its default bundle and is attached to its projects
   ansible.builtin.include_tasks: field.yml

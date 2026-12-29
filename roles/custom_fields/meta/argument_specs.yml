@@ -86,6 +86,12 @@ argument_specs:
             description: >-
               Allow detaching a project attachment when issues in that project have values for the field. The stored
               values are dropped when the field is detached.
+          auto_attach:
+            type: bool
+            required: false
+            description: >-
+              Whether YouTrack adds the field to each new project that is created from the Default template. Existing
+              projects are not changed; name them in projects. If omitted, the current setting stays as it is.
           can_be_empty:
             type: bool
             required: false

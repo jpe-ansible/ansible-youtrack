@@ -87,6 +87,8 @@ Each entry of `custom_fields_declared` has:
   project cannot also appear in `projects` or `project_overrides`.
 - `detach_with_values` (bool, optional): allow detachment when issues in the project have values for the field. Default
   `false`. Detaching drops those stored values.
+- `auto_attach` (bool, optional): whether YouTrack adds the field to each new project created from the Default template.
+  It does not change existing projects; name them in `projects`. If omitted, the current setting stays as it is.
 - `can_be_empty` (bool, optional): whether an issue in each attached project may leave the field empty. Default `true`.
   Only bundle-backed types take `false`. The other types have no empty-value setting. A workflow rule can make a field
   of another type required.
@@ -123,6 +125,7 @@ uses that kind.
 ## Behavior
 
 - Creates a missing field. For a bundle-backed type, the named bundle becomes the field's default bundle.
+- Sets auto-attach when `auto_attach` is declared and differs from the current setting.
 - Fails when a field with the same name exists with another type. The role never changes the type of a field.
 - Fails when a named bundle does not exist. Check mode reports this instead of failing.
 - Fails when a named project does not exist.
