@@ -11,7 +11,7 @@
     service_users_youtrack_pages_rows: []
 
 - name: Read role assignments for project {{ service_users_exclusive_project.shortName }}
-  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  ansible.builtin.include_tasks: read_youtrack_collection_once.yml
 
 - name: Keep role assignments for project {{ service_users_exclusive_project.shortName }}
   ansible.builtin.set_fact:

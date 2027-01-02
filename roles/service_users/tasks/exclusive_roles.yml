@@ -171,7 +171,7 @@
     service_users_youtrack_pages_rows: []
 
 - name: Read YouTrack projects for exclusive role reconciliation
-  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  ansible.builtin.include_tasks: read_youtrack_collection_once.yml
 
 - name: Keep YouTrack projects for exclusive role reconciliation
   ansible.builtin.set_fact:

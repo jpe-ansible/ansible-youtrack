@@ -58,7 +58,7 @@
       YouTrack user {{ service_users_item.login }} must include an ID and $type before a project role can be assigned.
 
 - name: Read YouTrack roles
-  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  ansible.builtin.include_tasks: read_youtrack_collection_once.yml
   vars:
     service_users_youtrack_pages_url: "{{ youtrack_url }}/api/roles?fields=id,name"
     service_users_youtrack_pages_label: roles
@@ -84,7 +84,7 @@
       {{ service_users_matching_youtrack_roles | length }}.
 
 - name: Read YouTrack projects
-  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  ansible.builtin.include_tasks: read_youtrack_collection_once.yml
   vars:
     service_users_youtrack_pages_url: "{{ youtrack_url }}/api/admin/projects?fields=id,shortName"
     service_users_youtrack_pages_label: projects

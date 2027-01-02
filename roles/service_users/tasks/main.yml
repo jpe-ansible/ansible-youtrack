@@ -2,6 +2,7 @@
 - name: Initialize the service user outputs
   ansible.builtin.set_fact:
     service_users_created: []
+    service_users_youtrack_lists: {}
 
 - name: Stop when a service user login is declared more than once
   ansible.builtin.assert:
