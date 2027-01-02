@@ -3,6 +3,19 @@
 Installs the `closure-log` YouTrack app, attaches and enables it for each selected project, and configures its global
 Slack settings.
 
+## Usage
+
+```yaml
+roles:
+  - role: jpe_ansible.youtrack.apps
+    vars:
+      youtrack_apps_url: https://youtrack.example.com
+      youtrack_apps_token: "{{ lookup('ansible.builtin.env', 'YOUTRACK_API_KEY') }}"
+      youtrack_apps_projects: [DEMO]
+      youtrack_apps_closure_log_channel: C0123456789
+      youtrack_apps_closure_log_slack_token: "{{ lookup('ansible.builtin.env', 'SLACK_BOT_TOKEN') }}"
+```
+
 ## Inputs
 
 | Variable | Type | Required | Default | Description |
@@ -14,7 +27,7 @@ Slack settings.
 | `youtrack_apps_closure_log_channel` | str | Yes | None | Slack channel ID for closure messages. |
 | `youtrack_apps_closure_log_slack_token` | str | Yes | None | Slack bot token stored in the app's secret setting. |
 
-The role renders and validates the app package locally, uploads it, reads the selected projects' attached apps, and
+The role renders and validates the app package locally, uploads it, reads which projects use the app, and
 attaches and enables `closure-log` where needed. It uses the CLI package selected by `youtrack_apps_cli_package` and
 requires Node.js and npm on the Ansible controller.
 
