@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.16.0...v0.16.1) (2027-01-02)
+
+
+### Performance
+
+* **service_users:** read each YouTrack list once per run ([#86](https://github.com/jpe-ansible/ansible-youtrack/issues/86)) ([6bd455c](https://github.com/jpe-ansible/ansible-youtrack/commit/6bd455c0e46d6c5f541b1497e4d3f19aeaf4bdfc))
+
 ## [0.16.0](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.15.2...v0.16.0) (2026-12-29)
 
 
