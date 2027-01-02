@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.3](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.16.2...v0.16.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **apps:** run the read-only steps in check mode ([#90](https://github.com/jpe-ansible/ansible-youtrack/issues/90)) ([6ad58b3](https://github.com/jpe-ansible/ansible-youtrack/commit/6ad58b37aa9bddbe0e5972fd8c558827ba80d7f4))
+
 ## [0.16.2](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.16.1...v0.16.2) (2027-01-02)
 
 
