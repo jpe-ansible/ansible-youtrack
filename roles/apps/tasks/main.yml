@@ -141,6 +141,7 @@
   delegate_to: localhost
   register: apps_usages_result
   changed_when: false
+  when: apps_project_names | length > 0
   no_log: true
 
 - name: Stop when the list of attached projects would be incomplete
@@ -148,6 +149,7 @@
     that:
       - not ((apps_usages_result.stdout | from_json).pagination.hasMore | default(false))
     fail_msg: "The closure-log project list exceeds the CLI page limit."
+  when: apps_project_names | length > 0
   no_log: true
 
 - name: Ensure closure-log is attached and enabled for each project
