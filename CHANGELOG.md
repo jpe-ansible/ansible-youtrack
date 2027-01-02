@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.2](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.16.1...v0.16.2) (2027-01-02)
+
+
+### Performance
+
+* **apps:** read the projects of the closure-log app once ([#87](https://github.com/jpe-ansible/ansible-youtrack/issues/87)) ([839d73c](https://github.com/jpe-ansible/ansible-youtrack/commit/839d73c78275aad4fb83119bfdf38b808f9cee26))
+
 ## [0.16.1](https://github.com/jpe-ansible/ansible-youtrack/compare/v0.16.0...v0.16.1) (2027-01-02)
 
 
