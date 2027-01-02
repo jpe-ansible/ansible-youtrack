@@ -120,6 +120,36 @@
       - apps_project_names is not string
     fail_msg: "youtrack_apps_projects must be a list of project short names."
 
+- name: Read the projects that closure-log is attached to
+  ansible.builtin.command:
+    argv:
+      - npx
+      - --yes
+      - --package
+      - "{{ apps_cli_package }}"
+      - youtrack-app
+      - app
+      - usages
+      - --app
+      - closure-log
+      - --json
+      - --limit
+      - "10000"
+  environment:
+    YOUTRACK_HOST: "{{ youtrack_apps_url }}"
+    YOUTRACK_TOKEN: "{{ youtrack_apps_token }}"
+  delegate_to: localhost
+  register: apps_usages_result
+  changed_when: false
+  no_log: true
+
+- name: Stop when the list of attached projects would be incomplete
+  ansible.builtin.assert:
+    that:
+      - not ((apps_usages_result.stdout | from_json).pagination.hasMore | default(false))
+    fail_msg: "The closure-log project list exceeds the CLI page limit."
+  no_log: true
+
 - name: Ensure closure-log is attached and enabled for each project
   ansible.builtin.include_tasks: project.yml
   loop: "{{ apps_project_names }}"
