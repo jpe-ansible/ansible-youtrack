@@ -15,66 +15,81 @@
     prefix: closure-log-
   delegate_to: localhost
   changed_when: false
+  check_mode: false
   register: apps_package_dir
 
-- name: Render the closure-log app manifest
-  ansible.builtin.template:
-    src: closure-log/manifest.json.j2
-    dest: "{{ apps_package_dir.path }}/manifest.json"
-    mode: "0600"
-  delegate_to: localhost
-  changed_when: false
+- name: Build and upload the closure-log app package
+  block:
+    - name: Render the closure-log app manifest
+      ansible.builtin.template:
+        src: closure-log/manifest.json.j2
+        dest: "{{ apps_package_dir.path }}/manifest.json"
+        mode: "0600"
+      delegate_to: localhost
+      changed_when: false
+      check_mode: false
 
-- name: Render the closure-log app settings schema
-  ansible.builtin.template:
-    src: closure-log/settings.json.j2
-    dest: "{{ apps_package_dir.path }}/settings.json"
-    mode: "0600"
-  delegate_to: localhost
-  changed_when: false
+    - name: Render the closure-log app settings schema
+      ansible.builtin.template:
+        src: closure-log/settings.json.j2
+        dest: "{{ apps_package_dir.path }}/settings.json"
+        mode: "0600"
+      delegate_to: localhost
+      changed_when: false
+      check_mode: false
 
-- name: Render the closure-log workflow rule
-  ansible.builtin.template:
-    src: closure-log/closure-log.js.j2
-    dest: "{{ apps_package_dir.path }}/closure-log.js"
-    mode: "0600"
-  delegate_to: localhost
-  changed_when: false
+    - name: Render the closure-log workflow rule
+      ansible.builtin.template:
+        src: closure-log/closure-log.js.j2
+        dest: "{{ apps_package_dir.path }}/closure-log.js"
+        mode: "0600"
+      delegate_to: localhost
+      changed_when: false
+      check_mode: false
 
-- name: Validate the rendered closure-log app package
-  ansible.builtin.command:
-    argv:
-      - npx
-      - --yes
-      - --package
-      - "{{ apps_cli_package }}"
-      - youtrack-app
-      - app
-      - validate
-      - --directory
-      - "{{ apps_package_dir.path }}"
-  delegate_to: localhost
-  changed_when: false
+    - name: Validate the rendered closure-log app package
+      ansible.builtin.command:
+        argv:
+          - npx
+          - --yes
+          - --package
+          - "{{ apps_cli_package }}"
+          - youtrack-app
+          - app
+          - validate
+          - --directory
+          - "{{ apps_package_dir.path }}"
+      delegate_to: localhost
+      changed_when: false
+      check_mode: false
 
-- name: Upload the validated closure-log app package
-  ansible.builtin.command:
-    argv:
-      - npx
-      - --yes
-      - --package
-      - "{{ apps_cli_package }}"
-      - youtrack-app
-      - app
-      - upload
-      - --directory
-      - "{{ apps_package_dir.path }}"
-  environment:
-    YOUTRACK_HOST: "{{ youtrack_apps_url }}"
-    YOUTRACK_TOKEN: "{{ youtrack_apps_token }}"
-  delegate_to: localhost
-  register: apps_upload_result
-  changed_when: apps_upload_result.rc == 0
-  no_log: true
+    - name: Upload the validated closure-log app package
+      ansible.builtin.command:
+        argv:
+          - npx
+          - --yes
+          - --package
+          - "{{ apps_cli_package }}"
+          - youtrack-app
+          - app
+          - upload
+          - --directory
+          - "{{ apps_package_dir.path }}"
+      environment:
+        YOUTRACK_HOST: "{{ youtrack_apps_url }}"
+        YOUTRACK_TOKEN: "{{ youtrack_apps_token }}"
+      delegate_to: localhost
+      register: apps_upload_result
+      changed_when: apps_upload_result.rc == 0
+      no_log: true
+  always:
+    - name: Remove the temporary directory of the closure-log app package
+      ansible.builtin.file:
+        path: "{{ apps_package_dir.path }}"
+        state: absent
+      delegate_to: localhost
+      changed_when: false
+      check_mode: false
 
 - name: List YouTrack projects when no project list was supplied
   ansible.builtin.command:
@@ -95,6 +110,7 @@
   delegate_to: localhost
   register: apps_project_result
   changed_when: false
+  check_mode: false
   when: apps_projects is none
   no_log: true
 
@@ -141,6 +157,7 @@
   delegate_to: localhost
   register: apps_usages_result
   changed_when: false
+  check_mode: false
   when: apps_project_names | length > 0
   no_log: true
 
