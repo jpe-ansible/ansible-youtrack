@@ -703,7 +703,7 @@
           - service_users_created == []
         fail_msg: The exclusive Hub role cleanup did not target the declared service user assignment.
 
-- name: Case service_users - exclusive removes an undeclared project role
+- name: Case service_users - exclusive removes an undeclared project role and reads each list once
   block:
     - name: Reset the stub
       ansible.builtin.include_tasks: ../tasks/stub_reset.yml
@@ -714,7 +714,11 @@
             response:
               status: 200
               headers: "{{ stub_json }}"
-              jsonBody: {skip: 0, top: 100, total: 1, users: [{id: hub-user-1, login: svc-example}]}
+              jsonBody:
+                skip: 0
+                top: 100
+                total: 2
+                users: [{id: hub-user-1, login: svc-example}, {id: hub-user-2, login: svc-second}]
           - request:
               method: GET
               urlPath: /api/users
@@ -723,6 +727,14 @@
               status: 200
               headers: "{{ stub_json }}"
               jsonBody: [{id: youtrack-user-1, login: svc-example, $type: User}]
+          - request:
+              method: GET
+              urlPath: /api/users
+              queryParameters: {query: {equalTo: svc-second}}
+            response:
+              status: 200
+              headers: "{{ stub_json }}"
+              jsonBody: [{id: youtrack-user-2, login: svc-second, $type: User}]
           - request: {method: GET, urlPath: /hub/api/rest/projects/global}
             response:
               status: 200
@@ -730,7 +742,7 @@
               jsonBody: {id: global-project-1, key: GLOBAL, global: true}
           - request:
               method: GET
-              urlPath: /hub/api/rest/users/hub-user-1/projectroles
+              urlPathPattern: /hub/api/rest/users/hub-user-[12]/projectroles
               queryParameters: {"$skip": {equalTo: "0"}}
             response:
               status: 200
@@ -782,6 +794,10 @@
             full_name: Example Automation
             exclusive: true
             roles: []
+          - login: svc-second
+            full_name: Second Automation
+            exclusive: true
+            roles: []
     - name: Read the journal
       ansible.builtin.include_tasks: ../tasks/stub_journal.yml
     - name: Assert the exact user's undeclared project role was removed
@@ -791,6 +807,8 @@
           - stub_writes[0].request.method == 'DELETE'
           - stub_writes[0].request.url == '/api/assignedRoles/project-assignment-1'
           - service_users_created == []
+          - stub_reads | map(attribute='request.url') | select('match', '/api/admin/projects') | list | length == 1
+          - stub_reads | map(attribute='request.url') | select('match', '/api/assignedRoles') | list | length == 1
         fail_msg: The exclusive YouTrack cleanup did not target the declared user's project assignment.
 
 - name: Case service_users - a non-exclusive user keeps undeclared assignments

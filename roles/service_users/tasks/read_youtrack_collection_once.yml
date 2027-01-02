@@ -1,0 +1,19 @@
+---
+# Reads a list on its first use in a role run and gives the same list to every later step.
+# Only for lists that stay valid while the role adds and removes assignments.
+- name: Read the list of YouTrack {{ service_users_youtrack_pages_label }}
+  ansible.builtin.include_tasks: read_youtrack_collection_pages.yml
+  when: service_users_youtrack_pages_url not in service_users_youtrack_lists
+
+- name: Keep the list of YouTrack {{ service_users_youtrack_pages_label }}
+  ansible.builtin.set_fact:
+    service_users_youtrack_lists: >-
+      {{ service_users_youtrack_lists
+         | combine({service_users_youtrack_pages_url: service_users_youtrack_pages_result}) }}
+  when: service_users_youtrack_pages_url not in service_users_youtrack_lists
+  no_log: true
+
+- name: Use the kept list of YouTrack {{ service_users_youtrack_pages_label }}
+  ansible.builtin.set_fact:
+    service_users_youtrack_pages_result: "{{ service_users_youtrack_lists[service_users_youtrack_pages_url] }}"
+  no_log: true
